@@ -5,7 +5,9 @@ description: "Get started with Docker Sandboxes — the mental model, your first
 # more labs. labs.json is GENERATED from this block — never edit it by hand.
 catalog:
   icon: shield
+  order: 2
   tags: ["sandboxes", "ai agents", "getting started", "101"]
+  estimatedMinutes: 45
 
 # Command behaviour lives in simulator.yaml (relative to this file).
 simulator: simulator.yaml

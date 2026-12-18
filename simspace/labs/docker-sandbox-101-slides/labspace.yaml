@@ -1,0 +1,42 @@
+# The "Docker Sandboxes 101" workshop deck — the same arc as the hands-on lab,
+# presented as slides. Markdown slides (no image assets), split on lines of
+# exactly `---`. The sibling lab's simulator is wired in so the "Run it — live"
+# slide runs the exact scripted commands learners run in the lab — the two can't
+# drift apart. State is NOT shared: this deck gets its own fresh machine.
+kind: slides
+title: "Docker Sandboxes 101 — Slides"
+description: "The workshop deck: why AI agents need a box a container can't give, the box / door guard / pretend key / kits mental model, and the sbx CLI end to end. Watch the talk, then do the lab."
+
+# Landing-page card. `order: 1` puts the deck ahead of the lab, so it reads as
+# "watch the workshop, then do the lab". labs.json is GENERATED from this block —
+# never edit labs.json by hand.
+catalog:
+  icon: slideshow
+  order: 1
+  tags: ["sandboxes", "sbx", "ai agents", "getting started", "slides", "start here"]
+  estimatedMinutes: 20
+
+version: "1.0.0"
+
+# Dark matches Docker's deep-blue brand; section slides set their own surface.
+theme: dark
+
+brand:
+  eyebrow: "Docker Sandboxes 101"
+  source: "DOCKER · SBX"
+
+# Reuse the SIBLING LAB's simulator so the live-demo slide runs the exact scripted
+# commands learners run in the lab. The lab's scenarios aren't terminal-scoped, so
+# the `demo` terminal below fires them just like the lab's `host` terminal does.
+simulator: ../docker-sandbox-101/simulator.yaml
+
+terminals:
+  - id: demo
+    title: Demo
+    icon: terminal
+
+# `slides:` is the deck alias for `sections:`. One chapter holds the whole deck;
+# slides within it are split on lines of exactly `---`.
+slides:
+  - title: Talk
+    contentPath: deck.md
