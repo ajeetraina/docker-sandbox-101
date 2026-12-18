@@ -1,9 +1,19 @@
-# Docker Sandboxes — Learning Path
+# Docker Learn — Simspace Portal
 
-A hands-on course for [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/):
-isolated microVM environments for running AI coding agents safely. Adapted from
-Docker's [Get started with Docker Sandboxes](https://docs.docker.com/learn/content/what-is-a-sandbox/?path=get-started-with-docker-sandboxes)
-path and organized into a **101 → 201 → 301** ladder.
+A hands-on **Docker learning portal**, built as [Simspace](simspace/) labs —
+fully simulated, in-browser, nothing to install. It ports Docker's own
+[Learn](https://docs.docker.com/learn/) paths into interactive labs, each paired
+with a workshop slide deck. Live at
+**[sandbox.dockerworkshop.com](https://sandbox.dockerworkshop.com)**. Two tracks today:
+
+- **[Docker Containers 101](simspace/labs/docker-containers-101/)** — what a
+  container and image are, run and configure containers, volumes and bind mounts,
+  and multi-container apps with Compose. *(From Docker's
+  [Get started with Docker containers](https://docs.docker.com/learn/paths/get-started-with-docker-containers/).)*
+- **[Docker Sandboxes 101](simspace/labs/docker-sandbox-101/)** — isolated microVM
+  environments for running AI coding agents safely, from Docker's
+  [Get started with Docker Sandboxes](https://docs.docker.com/learn/content/what-is-a-sandbox/?path=get-started-with-docker-sandboxes)
+  path and organized into a **101 → 201 → 301** ladder (below).
 
 Each level ships in **two formats**:
 
