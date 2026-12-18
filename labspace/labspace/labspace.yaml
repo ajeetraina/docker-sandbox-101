@@ -1,0 +1,28 @@
+metadata:
+  id: ${REPO_OWNER}/${REPO_NAME}
+  sourceRepo: github.com/${REPO_OWNER}/${REPO_NAME}
+  contentVersion: abcd123 # Filled in during CI
+
+title: Docker Sandboxes 101
+description: |
+  Get started with Docker Sandboxes. Learn the mental model (box, door guard,
+  pretend key, kits), run your first AI agent in a real sandbox, customize it
+  with kits and network rules, and capture the whole environment in a
+  `.sbxenv.yaml` anyone can reproduce.
+
+sections:
+  - title: What is a sandbox?
+    contentPath: 01-introduction.md
+  - title: Why agents need a new trust boundary
+    contentPath: 02-trust-boundary.md
+  - title: Run your first AI agent
+    contentPath: 03-first-agent.md
+  - title: Customize your sandbox with kits
+    contentPath: 04-kits.md
+  - title: Define and share your environment
+    contentPath: 05-share-environment.md
+  - title: Next steps
+    contentPath: 06-next-steps.md
+
+# The IDE and a real terminal are always present. We don't run a web service in
+# 101, so no extra service tabs are declared here. Icons: https://fonts.google.com/icons/

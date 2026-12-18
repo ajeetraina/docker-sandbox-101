@@ -1,0 +1,9 @@
+.DS_Store
+*.local
+
+# Simspace: generated catalog and machine-specific sandbox overlay
+simspace/labs.json
+**/local.sbxenv.yaml
+
+# Simspace preview build output
+simspace/site/

@@ -1,0 +1,200 @@
+version: "2.0"
+
+metadata:
+  id: docker-sandbox-101
+  title: "Docker Sandboxes 101"
+  summary: "A simulated walkthrough of the sbx CLI — install, run an agent, add a kit, and share an environment."
+
+# In-memory state. Scenarios read it in `when.state` and write it in `then.state`.
+state:
+  installed: false
+  loggedIn: false
+  hasSecret: false
+  running: false
+  allowedHost: false
+
+settings:
+  pace:
+    pull: 900   # simulated image/layer download
+
+defaults:
+  unmatched:
+    stderr: ["Error: that command isn't part of this lab yet. Use the Run buttons in the instructions."]
+    exit: 1
+
+scenarios:
+  # ---- Lesson 2: Run your first AI agent ----
+
+  - id: install-sbx
+    completes: install-sbx
+    when:
+      command: [brew, install]
+      args:
+        0: "docker/tap/sbx"
+    then:
+      state: { installed: true }
+      output:
+        - { text: "==> Fetching docker/tap/sbx", delay: short }
+        - { text: "==> Downloading sbx", delay: pull }
+        - "==> Installing sbx from docker/tap"
+        - "🍺  /opt/homebrew/Cellar/sbx: 7 files, 48MB"
+        - { text: "Run `sbx login` to get started.", delay: short }
+
+  - id: login-sbx
+    completes: login-sbx
+    when:
+      command: [sbx, login]
+      state: { installed: true }
+    then:
+      state: { loggedIn: true }
+      output:
+        - "Opening your browser to authenticate..."
+        - { text: "✓ Authenticated as you@example.com", delay: short }
+        - ""
+        - "Choose a default network policy:"
+        - "  Open         — all outbound traffic allowed"
+        - "  Balanced     — deny-by-default + common dev sites (recommended)"
+        - "  Locked Down  — everything blocked unless you allow it"
+        - ""
+        - { text: "✓ Default policy set to: Balanced", delay: short }
+
+  # Guard: trying to log in before installing
+  - id: login-before-install
+    when:
+      command: [sbx, login]
+      state: { installed: false }
+    then:
+      stderr: ["sbx: command not found — run the Homebrew install step first."]
+      exit: 127
+
+  - id: set-secret
+    completes: set-secret
+    when:
+      command: [sbx, secret, set]
+      state: { loggedIn: true }
+    then:
+      state: { hasSecret: true }
+      output:
+        - "? Enter value for anthropic: ********************"
+        - { text: "✓ Secret 'anthropic' stored in your OS keychain (global).", delay: short }
+        - "  The proxy injects it into outbound API calls — the raw key never enters a sandbox."
+
+  # Must come before `run-agent`: `sbx run claude --kit ...` also matches the
+  # plainer scenario, and first-match-wins by document order.
+  - id: run-with-kit
+    completes: run-with-kit
+    when:
+      command: [sbx, run]
+      args:
+        --kit: { any: true }
+    then:
+      state: { running: true }
+      output:
+        - { text: "Resolving kit 'dockersamples/python-dev:latest'...", delay: short }
+        - { text: "Layering kit into the sandbox image...", delay: pull }
+        - "  + python 3.12, pip, pytest, ruff"
+        - "  + network rules: pypi.org, files.pythonhosted.org"
+        - { text: "✓ Sandbox ready with kit. Attaching...", delay: short }
+
+  - id: run-agent
+    completes: run-agent
+    when:
+      command: [sbx, run]
+      args:
+        0: "claude"
+      state: { hasSecret: true }
+    then:
+      state: { running: true }
+      output:
+        - { text: "Creating sandbox 'claude-docker-sandbox-101'...", delay: short }
+        - { text: "Pulling sandbox image (first run only)...", delay: pull }
+        - "Booting microVM — separate kernel, isolated Docker daemon, proxied network."
+        - "Mounting workspace: /Users/you/docker-sandbox-101"
+        - { text: "✓ Sandbox ready. Attaching to claude...", delay: short }
+        - ""
+        - "  Claude Code is now running INSIDE the sandbox."
+        - "  It can see your project — and nothing else on your machine."
+
+  # Guard: run before secret
+  - id: run-before-secret
+    when:
+      command: [sbx, run]
+      state: { hasSecret: false }
+    then:
+      stderr:
+        - "Error: no credentials found for agent 'claude'."
+        - "Run `sbx secret set -g anthropic` first."
+      exit: 1
+
+  - id: list-sandboxes
+    completes: list-sandboxes
+    when:
+      command: [sbx, ls]
+      state: { running: true }
+    then:
+      output:
+        - "NAME                        AGENT    STATUS    WORKSPACE"
+        - "claude-docker-sandbox-101   claude   running   ~/docker-sandbox-101"
+
+  # ---- Lesson 3: Customize your sandbox with kits ----
+
+  - id: allow-network
+    completes: allow-network
+    when:
+      command: [sbx, policy, allow, network]
+      args:
+        0: { any: true }
+    then:
+      state: { allowedHost: true }
+      output:
+        - "✓ Allowed outbound: {{ args.0 }}"
+        - "  The agent can now reach it. You — not the agent — control this list."
+
+  # ---- Lesson 4: Define and share your environment ----
+
+  - id: cat-sbxenv
+    completes: cat-sbxenv
+    when:
+      command: [cat]
+      args:
+        0: ".sbxenv.yaml"
+    then:
+      output:
+        - "schemaVersion: \"1\""
+        - "agent: claude"
+        - "kits:"
+        - "  - docker.io/dockersamples/python-dev:latest"
+        - "ports:"
+        - "  - sandbox: 8000"
+        - "    host: 8000"
+
+  - id: env-run
+    completes: env-run
+    when:
+      command: [sbx, env, run]
+    then:
+      state: { running: true }
+      output:
+        - "Reading .sbxenv.yaml..."
+        - { text: "Resolving kit 'dockersamples/python-dev:latest'...", delay: short }
+        - { text: "Creating sandbox from the shared definition...", delay: pull }
+        - "Publishing port 8000 → your browser."
+        - { text: "✓ Anyone who runs this gets the exact same sandbox.", delay: short }
+
+  # ---- Convenience: let learners poke around the filesystem ----
+
+  - id: ls-files
+    when:
+      command: [ls]
+    then:
+      output: [".sbxenv.yaml  app.py"]
+
+  - id: cat-app
+    when:
+      command: [cat]
+      args:
+        0: "app.py"
+    then:
+      output:
+        - "def greet(name: str) -> str:"
+        - "    return f\"Hello, {name}!\""
