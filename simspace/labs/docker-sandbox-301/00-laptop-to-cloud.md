@@ -51,7 +51,7 @@ Everything in this terminal is **simulated** — click **Run** to try the diagno
 and move commands:
 
 ```bash
-sbx --cloud diagnose
+sbx diagnose --cloud
 ```
 
 ```bash

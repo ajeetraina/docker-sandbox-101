@@ -223,11 +223,11 @@ Note: The exact scripted bring-up from lesson 2, on the same simulator.
 Everything here is **simulated**. Click **Run** in order:
 
 ```bash terminal-id=demo
-sbx --cloud secret set openai
+sbx secret set openai --cloud
 ```
 
 ```bash terminal-id=demo
-sbx --cloud run -d --name codex-demo --cpus 1 --memory 2g --ttl 4h codex
+sbx run -d --name codex-demo --cpus 1 --memory 2g --ttl 4h codex --cloud
 ```
 
 ::terminal{id=demo height=320}

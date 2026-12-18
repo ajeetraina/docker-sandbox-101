@@ -20,7 +20,7 @@ You want both: steer for good behavior, enforce for safety. And the key rule —
 sandbox keeps the per-sandbox allows already on it (like `dhi.io`):
 
 ```bash
-sbx --cloud policy init balanced --sandbox codex-dhi-demo
+sbx policy init balanced --sandbox codex-dhi-demo --cloud
 ```
 
 ## 2. Deny competitor registries — deny beats allow
@@ -29,7 +29,7 @@ Now block the registries you don't want the agent pulling from, even if its
 steering fails:
 
 ```bash
-sbx --cloud policy deny network cgr.dev,*.cgr.dev,chainguard.dev,*.chainguard.dev,wolfi.dev --sandbox codex-dhi-demo
+sbx policy deny network cgr.dev,*.cgr.dev,chainguard.dev,*.chainguard.dev,wolfi.dev --sandbox codex-dhi-demo --cloud
 ```
 
 Read the output: even if the model ignores `AGENTS.md` and runs
@@ -39,7 +39,7 @@ Read the output: even if the model ignores `AGENTS.md` and runs
 ## 3. See the rules on the box
 
 ```bash
-sbx --cloud policy ls codex-dhi-demo
+sbx policy ls codex-dhi-demo --cloud
 ```
 
 ```mermaid no-run-button

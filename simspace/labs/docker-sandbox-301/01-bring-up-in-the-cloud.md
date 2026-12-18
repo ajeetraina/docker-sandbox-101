@@ -18,8 +18,12 @@ it in at creation. Everything here is **simulated** — click **Run**.
 The real key goes to the cloud secrets proxy, not into the box:
 
 ```bash
-sbx --cloud secret set openai
+sbx secret set openai --cloud
 ```
+
+> **Note:** `--cloud` is a global flag, so `sbx --cloud secret set openai` and
+> `sbx secret set openai --cloud` are identical. This lab writes it *after* the
+> subcommand; the `launch.sh` script writes it before. Same command either way.
 
 > `launch.sh` does this as `echo "$OPENAI_API_KEY" | sbx --cloud secret set
 > openai` so nothing is typed interactively. Claude uses `anthropic` (with
@@ -28,7 +32,7 @@ sbx --cloud secret set openai
 ## 2. Bring up the cloud sandbox, detached
 
 ```bash
-sbx --cloud run -d --name codex-demo --cpus 1 --memory 2g --ttl 4h codex
+sbx run -d --name codex-demo --cpus 1 --memory 2g --ttl 4h codex --cloud
 ```
 
 > Curious about the ordering rule? Run this **before** step 1 — the lab stops you
@@ -42,18 +46,18 @@ lifetime; `--cpus/--memory` pick the size.
 Attach whenever — the session was running the whole time:
 
 ```bash
-sbx --cloud attach codex-demo
+sbx attach codex-demo --cloud
 ```
 
 ```bash
-sbx --cloud ls
+sbx ls --cloud
 ```
 
 When you're done, **always tear it down** — a running box bills, and that's the
 whole job of `teardown.sh`:
 
 ```bash
-sbx --cloud rm --force codex-demo
+sbx rm --force codex-demo --cloud
 ```
 
 > `teardown.sh` (also in your workspace — `cat teardown.sh`) is literally

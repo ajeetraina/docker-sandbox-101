@@ -23,7 +23,7 @@ repositories and image CVEs. Everything is **simulated** — click **Run**.
 ## 1. Register an MCP server with the agent
 
 ```bash
-sbx --cloud exec codex-dhi-demo codex mcp add dhi --url https://dhi.io/mcp
+sbx exec codex-dhi-demo codex mcp add dhi --url https://dhi.io/mcp --cloud
 ```
 
 > `sbx --cloud exec <name> <cmd>` runs a command *inside* the cloud sandbox — the
@@ -34,7 +34,7 @@ sbx --cloud exec codex-dhi-demo codex mcp add dhi --url https://dhi.io/mcp
 ## 2. Confirm the registration
 
 ```bash
-sbx --cloud exec codex-dhi-demo codex mcp list
+sbx exec codex-dhi-demo codex mcp list --cloud
 ```
 
 Now, inside a fresh Codex session, `/mcp` lists tools like

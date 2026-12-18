@@ -77,8 +77,9 @@ sbx run sbx/shell:1.1.0 --name req-echo-test --kit ./req-echo
 ```
 
 Read the output: the tool the kit added **works**, and the one host it allowed
-(`httpbin.org`) is reachable — but any *other* host is still dropped by the
-proxy. The kit carried the tool **and** the policy that tool needs, together.
+(`httpbin.org`) is reachable — but any *other* host (`postman-echo.com`) stops at
+the proxy with **`Approval required`**, waiting for *your* say-so. The kit carried
+the tool **and** the policy that tool needs, together.
 
 ----
 

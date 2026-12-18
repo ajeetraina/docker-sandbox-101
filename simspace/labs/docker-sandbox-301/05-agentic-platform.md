@@ -49,7 +49,7 @@ The one discipline that keeps the bill sane: **tear everything down.** A running
 box bills; paused snapshots expire after 7 days anyway.
 
 ```bash
-sbx --cloud prune
+sbx prune --cloud
 ```
 
 That's the mirror of every `launch.sh` — `teardown.sh`, applied to the whole

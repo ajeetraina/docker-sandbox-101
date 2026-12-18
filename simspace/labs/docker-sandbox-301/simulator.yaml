@@ -30,7 +30,7 @@ scenarios:
 
   - id: cloud-diagnose
     when:
-      command: [sbx, --cloud, diagnose]
+      command: [sbx, diagnose]
     then:
       output:
         - "Docker Cloud Sandboxes — connectivity check"
@@ -57,7 +57,7 @@ scenarios:
   - id: cloud-secret
     completes: cloud-secret
     when:
-      command: [sbx, --cloud, secret, set]
+      command: [sbx, secret, set]
     then:
       state: { hasCloudSecret: true }
       output:
@@ -68,7 +68,7 @@ scenarios:
   - id: cloud-run
     completes: cloud-run
     when:
-      command: [sbx, --cloud, run]
+      command: [sbx, run]
       args:
         --name: "codex-demo"
       state: { hasCloudSecret: true }
@@ -86,7 +86,7 @@ scenarios:
   # Guard: create before storing the credential
   - id: cloud-run-before-secret
     when:
-      command: [sbx, --cloud, run]
+      command: [sbx, run]
       args:
         --name: "codex-demo"
     then:
@@ -98,7 +98,7 @@ scenarios:
 
   - id: cloud-attach
     when:
-      command: [sbx, --cloud, attach]
+      command: [sbx, attach]
       state: { created: true }
     then:
       output:
@@ -107,7 +107,7 @@ scenarios:
 
   - id: cloud-ls-running
     when:
-      command: [sbx, --cloud, ls]
+      command: [sbx, ls]
       state: { created: true }
     then:
       output:
@@ -116,13 +116,13 @@ scenarios:
 
   - id: cloud-ls-empty
     when:
-      command: [sbx, --cloud, ls]
+      command: [sbx, ls]
     then:
       output: ["No cloud sandboxes. Create one with `sbx --cloud run`."]
 
   - id: cloud-rm
     when:
-      command: [sbx, --cloud, rm]
+      command: [sbx, rm]
     then:
       state: { created: false }
       output:
@@ -135,7 +135,7 @@ scenarios:
   - id: policy-balanced
     completes: policy-balanced
     when:
-      command: [sbx, --cloud, policy, init, balanced]
+      command: [sbx, policy, init, balanced]
     then:
       state: { policySet: true }
       output:
@@ -145,7 +145,7 @@ scenarios:
   - id: policy-deny
     completes: policy-deny
     when:
-      command: [sbx, --cloud, policy, deny, network]
+      command: [sbx, policy, deny, network]
     then:
       state: { denySet: true }
       output:
@@ -157,7 +157,7 @@ scenarios:
 
   - id: policy-ls
     when:
-      command: [sbx, --cloud, policy, ls]
+      command: [sbx, policy, ls]
     then:
       output:
         - "ALLOW  dhi.io"
@@ -171,7 +171,7 @@ scenarios:
   - id: mcp-add
     completes: mcp-add
     when:
-      command: [sbx, --cloud, exec]
+      command: [sbx, exec]
       args:
         --url: { any: true }
     then:
@@ -186,7 +186,7 @@ scenarios:
 
   - id: mcp-list
     when:
-      command: [sbx, --cloud, exec]
+      command: [sbx, exec]
       args:
         2: "mcp"
     then:
@@ -253,7 +253,7 @@ scenarios:
   - id: cloud-cleanup
     completes: cloud-cleanup
     when:
-      command: [sbx, --cloud, prune]
+      command: [sbx, prune]
     then:
       state: { created: false }
       output:
