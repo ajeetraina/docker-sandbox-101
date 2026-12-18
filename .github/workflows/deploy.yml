@@ -1,0 +1,48 @@
+name: Deploy labs to GitHub Pages
+
+# Repo-root deploy workflow. GitHub Actions only runs workflows found in the
+# repository root `.github/workflows/`, so the one shipped under
+# `simspace/.github/` never fires on its own. This file is that workflow,
+# re-pointed at the simspace lab directory from the root.
+#
+# It validates the simspace entries and publishes them to GitHub Pages on every
+# push to main. All the work lives in the reusable workflow in
+# dockersamples/simspace, so this file stays tiny.
+#
+# One-time setup: Settings -> Pages -> Source: "GitHub Actions".
+#
+# Note: this deploys the SIMSPACE (simulated) course only. The labspace/ track
+# is a different format with its own (container-based) delivery.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "simspace/labs/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Allow one concurrent deployment; let an in-progress run finish.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    uses: dockersamples/simspace/.github/workflows/deploy-lab.yml@main
+    with:
+      # Path is relative to the repo root (the reusable workflow checks the
+      # caller repo out at root). The simspace lab lives in a subdirectory.
+      labs-dir: simspace/labs
+      # Pin to a released version for stable labs, e.g. "1". "latest" tracks the
+      # newest runtime -- convenient, but the app can change under you.
+      runtime-tag: "latest"
+      title: "Docker Sandboxes 101"
+      # OPTIONAL -- presence + analytics. Point this at your deployed `pulse`
+      # backend to turn on live presence and the instructor insights dashboard.
+      # pulse-endpoint: "https://pulse.example.com"
