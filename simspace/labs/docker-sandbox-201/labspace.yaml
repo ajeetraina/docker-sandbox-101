@@ -3,7 +3,7 @@ description: "Author your own Docker Sandbox kits — package tools and runtimes
 
 # Catalog card metadata. labs.json is GENERATED from this block — never edit it by hand.
 catalog:
-  icon: toolbox
+  icon: extension
   order: 4
   tags: ["sandboxes", "kits", "authoring", "201"]
   estimatedMinutes: 70
