@@ -131,6 +131,35 @@ Note: Box, guard, pretend key, kits. Everything you do in the lab is one of thes
 
 ---
 
+# The same four, as one picture
+
+```mermaid
+flowchart LR
+  subgraph HOST["🖥️ Host"]
+    PROJ["📁 Project dir"]
+    KEY["🔑 OS keychain"]
+    OUT["🙈 ~/.ssh · secrets<br/>stay outside"]
+  end
+
+  subgraph BOX["📦 Sandbox · microVM"]
+    AGENT["🤖 Agent"]
+    KIT["🧰 Kit"]
+  end
+
+  GUARD["🚪 Proxy<br/>allowlist you control"]
+  NET["🌐 Allowed hosts"]
+
+  PROJ -->|"only this is shared"| AGENT
+  KIT --> AGENT
+  AGENT -->|"outbound"| GUARD
+  KEY -. "injected at the door" .-> GUARD
+  GUARD --> NET
+```
+
+Note: Same mental model, one diagram. The key sits on the host and is only ever injected at the proxy — it never crosses into the box. The secrets node has no arrow in because nothing connects it to the box: that's the point.
+
+---
+
 # Why a microVM, not a container?
 
 A container shares the host kernel — fine for code you trust.

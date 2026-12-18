@@ -1,0 +1,33 @@
+# The "Docker Sandboxes 301 — Cloud & the Agentic Platform" workshop deck. Markdown
+# slides split on lines of exactly `---`. The sibling lab's simulator is wired in
+# so the live-demo slide runs the exact scripted commands learners run in the lab.
+kind: slides
+title: "Docker Sandboxes 301 — Cloud & the Agentic Platform (Slides)"
+description: "The workshop deck: run agents in Docker Cloud Sandboxes with bring-up/teardown scripts, enforce policy at the edge, wire tools over MCP, make it reproducible, and see where sandboxes fit in Docker's agentic platform."
+
+catalog:
+  icon: slideshow
+  order: 5
+  tags: ["sandboxes", "cloud", "agentic platform", "slides", "301"]
+  estimatedMinutes: 25
+
+version: "1.0.0"
+
+theme: dark
+
+brand:
+  eyebrow: "Docker Sandboxes 301"
+  source: "DOCKER · SBX · CLOUD"
+
+# Reuse the SIBLING LAB's simulator so the live-demo slide runs the exact scripted
+# commands learners run in the lab.
+simulator: ../docker-sandbox-301/simulator.yaml
+
+terminals:
+  - id: demo
+    title: Demo
+    icon: terminal
+
+slides:
+  - title: Talk
+    contentPath: deck.md

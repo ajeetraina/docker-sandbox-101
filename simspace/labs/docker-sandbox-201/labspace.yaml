@@ -1,0 +1,190 @@
+title: "Docker Sandboxes 201 — Kits"
+description: "Author your own Docker Sandbox kits — package tools and runtimes, give agents reusable skills, connect to services without exposing credentials, make kits configurable, capture them in .sbxenv.yaml, and publish. Every command is simulated, so there's nothing to install."
+
+# Catalog card metadata. labs.json is GENERATED from this block — never edit it by hand.
+catalog:
+  icon: toolbox
+  order: 4
+  tags: ["sandboxes", "kits", "authoring", "201"]
+  estimatedMinutes: 70
+
+simulator: simulator.yaml
+
+terminals:
+  - id: host
+    title: Terminal
+    icon: terminal
+
+# Seed the virtual filesystem so `ls`/`cat` have the kit sources to show.
+files:
+  req-echo/req-echo.yaml: |
+    # syntax=docker/sandbox-kit:3
+    schemaVersion: "3"
+    kind: mixin
+    displayName: req-echo
+    description: Echo an HTTP request through httpbin.org to see what a client sent
+
+    capabilities:
+      - type: com.docker.sandbox/network-policy@1
+        config:
+          runtime:
+            allow:
+              - httpbin.org
+
+      - type: com.docker.sandbox/agent-context@1
+        config:
+          content: |
+            # req-echo
+            `req-echo <path> [curl options]` sends a request to
+            https://httpbin.org/anything/<path> and prints what the server received.
+  req-echo/req-echo.dockerfile: |
+    # syntax=docker/dockerfile:1
+    FROM scratch
+    COPY --chmod=0755 ./req-echo.sh /usr/local/bin/req-echo
+  go-toolchain/go-toolchain.yaml: |
+    # syntax=docker/sandbox-kit:3
+    schemaVersion: "3"
+    kind: mixin
+    displayName: Go toolchain
+    description: Go from the official release archive, modules prepared per sandbox
+    provides: ["go@1.27.1"]
+
+    capabilities:
+      - type: com.docker.sandbox/network-policy@1
+        config:
+          install:
+            allow: [proxy.golang.org, sum.golang.org, storage.googleapis.com]
+          runtime:
+            allow: [proxy.golang.org, sum.golang.org, storage.googleapis.com]
+      - type: com.docker.sandbox/lifecycle@1
+        config:
+          install:
+            - command: |
+                set -eu
+                cd "$WORKSPACE_DIR"
+                [ -f go.mod ] || exit 0
+                HOME=/home/agent go mod download
+              user: "1000"
+              env: [WORKSPACE_DIR]
+              description: Download the workspace's Go modules
+  acme-skills/acme-skills.yaml: |
+    # syntax=docker/sandbox-kit:3
+    schemaVersion: "3"
+    kind: mixin
+    displayName: Acme team skills
+    description: Acme's engineering conventions, packaged as agent skills.
+    version: "1.0.0"
+
+    capabilities:
+      - type: com.docker.sandbox/agent-skill@1
+        name: Changelog entry
+        config:
+          path: /usr/share/acme-skills/changelog-entry
+      - type: com.docker.sandbox/agent-context@1
+        config:
+          contentFile: ./context.md
+  acme-api/acme-api.yaml: |
+    # syntax=docker/sandbox-kit:3
+    schemaVersion: "3"
+    kind: mixin
+    displayName: Acme deploy API
+    description: Read access to the Acme deploy API, with a proxy-managed token
+
+    args:
+      team:
+        required: true
+        pattern: "^[a-z][a-z0-9-]*$"
+        description: Team slug, as used in the Acme API (for example, payments)
+      environment:
+        default: staging
+        enum: [staging, production]
+        description: Which Acme API environment the agent may call
+        env: ACME_ENV
+
+    capabilities:
+      - type: com.docker.sandbox/network-policy@2
+        config:
+          runtime:
+            allow:
+              - hosts: [api.acme.example.com]
+                methods: [GET, HEAD]
+                paths: [/v1/**]
+      - type: com.docker.sandbox/credential@1
+        description: Acme deploy API token
+        config:
+          service: acme-deploy
+          phase: runtime
+          apiKey:
+            name: ACME_API_TOKEN
+            proxyManaged: true
+            inject:
+              - domain: api.acme.example.com
+                header: Authorization
+                format: "Bearer %s"
+  .sbxenv.yaml: |
+    # A shareable environment: the kits + args a teammate needs, declared once.
+    schemaVersion: "1"
+    name: acme-dev
+    agent: claude
+    kits:
+      - sbx/shell:1.1.0
+      - source: ./acme-api
+        args:
+          team: payments
+          environment: staging
+    workspace: .
+
+# Ordered instruction pages. `steps:` are the milestones each hands-on section
+# completes — each id is finished by a scenario in simulator.yaml tagged
+# `completes: <id>`.
+sections:
+  - title: "Build your first kit"
+    contentPath: 00-build-your-first-kit.md
+    steps:
+      - id: build-reqecho
+        title: "Validate the kit with docker buildx"
+      - id: run-reqecho
+        title: "Run a sandbox with your kit"
+
+  - title: "Add tools and runtimes"
+    contentPath: 01-tools-and-runtimes.md
+    steps:
+      - id: build-go
+        title: "Build the Go toolchain kit"
+      - id: run-go
+        title: "Run an agent that has Go"
+
+  - title: "Give your agents reusable skills"
+    contentPath: 02-reusable-skills.md
+    steps:
+      - id: build-skills
+        title: "Build the skills kit"
+      - id: run-skills
+        title: "Expose the skill to an agent"
+
+  - title: "Connect to services without exposing credentials"
+    contentPath: 03-connect-to-services.md
+    steps:
+      - id: secret-acme
+        title: "Store the service token on the host"
+      - id: run-api
+        title: "Run with the credential kit and call the API"
+
+  - title: "Make your kits configurable"
+    contentPath: 04-configurable-kits.md
+    steps:
+      - id: run-configured
+        title: "Create a sandbox with a kit argument"
+      - id: cat-sbxenv
+        title: "Capture the kit + args in .sbxenv.yaml"
+
+  - title: "Publish and share your kits"
+    contentPath: 05-publish-and-share.md
+    steps:
+      - id: push-kit
+        title: "Build multi-platform and push to a registry"
+      - id: validate-kit
+        title: "Validate the published kit"
+
+variables:
+  agent: claude

@@ -1,0 +1,142 @@
+title: "Docker Sandboxes 301 — Cloud & the Agentic Platform"
+description: "Take sandboxes off the laptop. Run agents in Docker Cloud Sandboxes with bring-up/teardown scripts, enforce network policy at the edge, wire in tools over MCP, make it reproducible with a kit + .sbxenv.yaml, and see where sandboxes fit in Docker's agentic platform. Every command is simulated."
+
+catalog:
+  icon: cloud
+  order: 6
+  tags: ["sandboxes", "cloud", "agentic platform", "mcp", "301"]
+  estimatedMinutes: 65
+
+simulator: simulator.yaml
+
+terminals:
+  - id: host
+    title: Terminal
+    icon: terminal
+
+# Seed the virtual filesystem with the real scripts from the demo repo this lab
+# follows: github.com/ajeetraina/docker-cloud-sandboxes-demo
+files:
+  launch.sh: |
+    #!/usr/bin/env bash
+    # Bring up a coding agent in a Docker Cloud Sandbox.
+    #   ./launch.sh [-n NAME] [-t TTL] [-s SIZE] [-r REPO_URL] [-A]
+    set -euo pipefail
+    . "$(dirname "$0")/../../lib/common.sh"
+
+    AGENT=codex
+    NAME="${SBX_DEMO_NAME:-codex-demo}"
+    TTL="${SBX_DEMO_TTL:-4h}"
+    SIZE="${SBX_DEMO_SIZE:-small}"
+
+    need_sbx; size_resources "$SIZE"
+    cloud_preflight "$NAME"
+
+    log "Creating cloud sandbox '$NAME' ($AGENT, $SIZE, ttl $TTL)"
+    sbx --cloud run -d \
+      --name "$NAME" --cpus "$CPUS" --memory "$MEM" --ttl "$TTL" \
+      "$AGENT"
+
+    cat <<MSG
+    Store the agent credential first, so the proxy injects it:
+      echo "\$OPENAI_API_KEY" | sbx --cloud secret set openai
+    Attach:   sbx --cloud attach $NAME
+    Teardown: ./teardown.sh
+    MSG
+  teardown.sh: |
+    #!/usr/bin/env bash
+    # Delete this demo's cloud sandbox.   ./teardown.sh [-n NAME]
+    set -euo pipefail
+    NAME="${SBX_DEMO_NAME:-codex-demo}"
+    command -v sbx >/dev/null || { echo "sbx not found." >&2; exit 1; }
+    sbx --cloud rm --force "$NAME"
+  dhi-mixin/dhi-mixin.yaml: |
+    # syntax=docker/sandbox-kit:3
+    # Docker Hardened Images (DHI) as a mixin: wire any agent to the hosted DHI
+    # MCP server, steer it to prefer DHI, and deny competitor registries at the edge.
+    schemaVersion: "3"
+    kind: mixin
+    displayName: Docker Hardened Images (DHI)
+    args:
+      mcpUrl:
+        default: "https://dhi.io/mcp"
+        env: DHI_MCP_URL
+    capabilities:
+      - type: com.docker.sandbox/network-policy@1
+        config:
+          runtime:
+            allow: [dhi.io]
+            deny: [cgr.dev, "*.cgr.dev", chainguard.dev, "*.chainguard.dev", wolfi.dev]
+      - type: com.docker.sandbox/lifecycle@1
+        config:
+          startup:
+            - command: |
+                command -v codex >/dev/null 2>&1 && codex mcp add dhi --url "$DHI_MCP_URL" || true
+              user: "1000"
+              env: [DHI_MCP_URL]
+      - type: com.docker.sandbox/agent-context@1
+        config:
+          contentFile: ./dhi-context.md
+  dhi-mixin/sbxenv.yaml: |
+    # Declarative version of launch.sh: name the workload, compose the DHI mixin
+    # on top, provision secrets. One file, reproducible.
+    #   sbx env plan  |  sbx env run  |  sbx env rm
+    schemaVersion: "1"
+    name: codex-dhi-demo
+    agent: sbx-kit-codex
+    kits:
+      - source: docker/sbx-kit-codex:0.162.1
+      - source: .
+    workspace: .
+    sandboxOptions:
+      cpus: 1
+      memory: 2g
+    secrets:
+      openai:
+        command: printf '%s' "${OPENAI_API_KEY:?export OPENAI_API_KEY first}"
+    bindings:
+      openai:
+        apiKey:
+          domains: [api.openai.com]
+
+sections:
+  - title: "From laptop to cloud"
+    contentPath: 00-laptop-to-cloud.md
+    # Reading-only page.
+
+  - title: "Bring up an agent in the cloud"
+    contentPath: 01-bring-up-in-the-cloud.md
+    steps:
+      - id: cloud-secret
+        title: "Store the agent credential (before create)"
+      - id: cloud-run
+        title: "Bring up the cloud sandbox, detached"
+
+  - title: "Network policy, enforced at the edge"
+    contentPath: 02-network-policy.md
+    steps:
+      - id: policy-balanced
+        title: "Apply the Balanced base policy"
+      - id: policy-deny
+        title: "Deny competitor registries — deny beats allow"
+
+  - title: "Give the agent tools with MCP"
+    contentPath: 03-mcp-tools.md
+    steps:
+      - id: mcp-add
+        title: "Register an MCP server with the agent"
+
+  - title: "Declarative, reproducible cloud environments"
+    contentPath: 04-declarative-environments.md
+    steps:
+      - id: env-run
+        title: "Reproduce the whole setup from one file"
+
+  - title: "The Docker Agentic Platform & scale"
+    contentPath: 05-agentic-platform.md
+    steps:
+      - id: cloud-cleanup
+        title: "Tear down everything you brought up"
+
+variables:
+  agent: codex

@@ -12,6 +12,34 @@ Think of it as a **box** you put around the agent.
 
 ## Four ideas, one picture
 
+Here is the whole architecture on one page — the box, the guard, the key that
+stays outside, and the kit that decides what's inside:
+
+```mermaid no-run-button
+flowchart LR
+  subgraph HOST["🖥️ Your machine (host)"]
+    PROJ["📁 Project directory"]
+    KEY["🔑 OS keychain<br/>(your real API keys)"]
+    OUT["🙈 ~/.ssh · cookies · other repos<br/>never enter the box"]
+  end
+
+  subgraph BOX["📦 Docker Sandbox — microVM<br/>own kernel · own Docker daemon"]
+    AGENT["🤖 AI agent"]
+    KIT["🧰 Kit<br/>agent + tools + rules"]
+  end
+
+  GUARD["🚪 Network proxy<br/>allowlist only you edit"]
+  NET["🌐 Allowed hosts only"]
+
+  PROJ -->|"mounted in — the only thing shared"| AGENT
+  KIT --> AGENT
+  AGENT -->|"every outbound call"| GUARD
+  KEY -. "real key injected at the door" .-> GUARD
+  GUARD --> NET
+```
+
+Read it as four ideas:
+
 **1. The box — an isolated environment.**
 The sandbox is a separate microVM with its own Linux kernel, its own Docker
 daemon, and its own network stack. The *only* things from your computer that go

@@ -1,0 +1,407 @@
+version: "2.0"
+
+metadata:
+  id: docker-sandbox-201
+  title: "Docker Sandboxes 201 — Kits"
+  summary: "A simulated walkthrough of authoring kits — build, run, add runtimes, skills, credentials, kit args, .sbxenv.yaml, and publishing."
+
+# In-memory state. Scenarios read it in `when.state` and write it in `then.state`.
+state:
+  builtReqecho: false
+  ranReqecho: false
+  builtGo: false
+  builtSkills: false
+  hasAcmeSecret: false
+  ranApi: false
+  configured: false
+  loggedInHub: false
+  pushed: false
+
+settings:
+  pace:
+    pull: 900   # simulated image/layer build + download
+
+defaults:
+  unmatched:
+    stderr: ["Error: that command isn't part of this lab yet. Use the Run buttons in the instructions."]
+    exit: 1
+
+scenarios:
+  # ===================================================================
+  # Lesson 1 — Build your first kit (req-echo mixin)
+  # ===================================================================
+
+  - id: build-reqecho
+    completes: build-reqecho
+    when:
+      command: [docker, buildx, build]
+      args:
+        -f: "req-echo/req-echo.yaml"
+    then:
+      state: { builtReqecho: true }
+      output:
+        - { text: "=> [internal] load sandbox-kit frontend  docker/sandbox-kit:3", delay: short }
+        - { text: "=> validate descriptor req-echo.yaml", delay: short }
+        - "   + kind: mixin"
+        - "   + capability com.docker.sandbox/network-policy@1  (allow: httpbin.org)"
+        - "   + capability com.docker.sandbox/agent-context@1"
+        - { text: "=> exporting to image  req-echo:dev", delay: pull }
+        - { text: "✓ Kit descriptor is valid. Strict validation passed (no unknown fields).", delay: short }
+
+  # ===================================================================
+  # Lesson 2 — Add tools and runtimes (Go toolchain mixin)
+  # ===================================================================
+
+  - id: build-go
+    completes: build-go
+    when:
+      command: [docker, buildx, build]
+      args:
+        -f: "go-toolchain/go-toolchain.yaml"
+    then:
+      state: { builtGo: true }
+      output:
+        - { text: "=> [build 1/2] FROM debian:trixie-slim", delay: short }
+        - { text: "=> [build 2/2] curl go1.27.1.linux-arm64.tar.gz → /out/usr/local", delay: pull }
+        - "=> verify: /out/usr/local/go/bin/go version | grep go1.27.1   ✓"
+        - "=> validate descriptor: provides go@1.27.1, lifecycle install hook, network install+runtime allowlists"
+        - { text: "✓ go-toolchain kit built. The 'provides' claim matches the binary.", delay: short }
+
+  # ===================================================================
+  # Lesson 3 — Reusable skills (acme-skills mixin)
+  # ===================================================================
+
+  - id: build-skills
+    completes: build-skills
+    when:
+      command: [docker, buildx, build]
+      args:
+        -f: "acme-skills/acme-skills.yaml"
+    then:
+      state: { builtSkills: true }
+      output:
+        - { text: "=> validate descriptor acme-skills.yaml", delay: short }
+        - "   + capability com.docker.sandbox/agent-skill@1  (Changelog entry)"
+        - "   + capability com.docker.sandbox/agent-context@1"
+        - { text: "=> conformance: agent-skill-content — SKILL.md present in image  ✓", delay: short }
+        - { text: "=> exporting to image  acme-skills:dev", delay: pull }
+        - { text: "✓ Skills kit built. The build refused to ship a skill with no SKILL.md.", delay: short }
+
+  # ===================================================================
+  # Lesson 6 — Publish: multi-platform build + push (must precede plain builds)
+  # ===================================================================
+
+  - id: push-kit
+    completes: push-kit
+    when:
+      command: [docker, buildx, build]
+      args:
+        --push: { any: true }
+      state: { loggedInHub: true }
+    then:
+      state: { pushed: true }
+      output:
+        - { text: "=> validate descriptor acme-api.yaml  ✓", delay: short }
+        - { text: "=> building linux/amd64, linux/arm64", delay: pull }
+        - { text: "=> pushing manifest list moby/acme-api:1.0.0", delay: short }
+        - "   + sha256:3f9c… linux/amd64"
+        - "   + sha256:a71b… linux/arm64"
+        - { text: "✓ Pushed moby/acme-api:1.0.0 — a kit is just an OCI image.", delay: short }
+
+  # Guard: push before docker login
+  - id: push-before-login
+    when:
+      command: [docker, buildx, build]
+      args:
+        --push: { any: true }
+    then:
+      stderr:
+        - "ERROR: failed to push moby/acme-api:1.0.0: denied: requested access to the resource is denied"
+        - "Hint: run `docker login` first."
+      exit: 1
+
+  - id: docker-login
+    when:
+      command: [docker, login]
+    then:
+      state: { loggedInHub: true }
+      output:
+        - "Authenticating with Docker Hub..."
+        - { text: "Login Succeeded", delay: short }
+
+  # ===================================================================
+  # sbx run / create — matched by unique --name
+  # ===================================================================
+
+  - id: run-reqecho
+    completes: run-reqecho
+    when:
+      command: [sbx, run]
+      args:
+        --name: "req-echo-test"
+      state: { builtReqecho: true }
+    then:
+      state: { ranReqecho: true }
+      output:
+        - { text: "Composing sandbox: workload sbx/shell:1.1.0 + mixin ./req-echo", delay: short }
+        - { text: "Booting microVM, applying kit network rules (allow: httpbin.org)...", delay: pull }
+        - "✓ Attached. Trying the tool the kit added:"
+        - ""
+        - "$ req-echo 'orders?status=open'"
+        - '  { "method": "GET", "args": { "status": "open" }, "headers": { ... } }'
+        - "$ curl -sS https://postman-echo.com/get"
+        - "  curl: (7) blocked by sandbox network policy — postman-echo.com is not allowed"
+        - ""
+        - "The kit added a tool AND the one host it needs. Nothing else got through."
+
+  # Guard: run req-echo kit before building it
+  - id: run-reqecho-before-build
+    when:
+      command: [sbx, run]
+      args:
+        --name: "req-echo-test"
+    then:
+      stderr: ["Error: kit source ./req-echo not validated yet — run the docker buildx build step first."]
+      exit: 1
+
+  - id: run-go
+    completes: run-go
+    when:
+      command: [sbx, run]
+      args:
+        --name: "hello-go"
+      state: { builtGo: true }
+    then:
+      state: { ranGo: true }
+      output:
+        - { text: "Composing sandbox: sbx/shell:1.1.0 + ./go-toolchain", delay: short }
+        - { text: "Running install hook: go mod download (install-phase network only)...", delay: pull }
+        - "✓ Attached. The runtime is in the box:"
+        - ""
+        - "$ go version"
+        - "  go version go1.27.1 linux/arm64"
+        - "$ go run ."
+        - "  request id: 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
+        - ""
+        - "Go was installed at image-build time; modules were fetched once, at sandbox"
+        - "creation. By runtime, the install-phase network is closed."
+
+  - id: run-go-before-build
+    when:
+      command: [sbx, run]
+      args:
+        --name: "hello-go"
+    then:
+      stderr: ["Error: ../go-toolchain not built yet — run the docker buildx build step first."]
+      exit: 1
+
+  - id: run-skills
+    completes: run-skills
+    when:
+      command: [sbx, run]
+      args:
+        --name: "acme-skills-demo"
+      state: { builtSkills: true }
+    then:
+      state: { ranSkills: true }
+      output:
+        - { text: "Composing sandbox: sbx/shell:1.1.0 + sbx/claude-mixin:2.1.329 + ./acme-skills", delay: short }
+        - { text: "Wiring kit sources into the agent's skills directory...", delay: pull }
+        - "✓ Attached. The skill is discoverable to the agent:"
+        - ""
+        - "$ ls /home/agent/.claude/skills/changelog-entry"
+        - "  SKILL.md  references/"
+        - "$ grep -F acme-skills/context.md ~/.claude/CLAUDE.md"
+        - "  - acme-skills/context.md  (team conventions, always loaded)"
+        - ""
+        - "The agent now knows HOW to write a changelog entry (the skill) and THAT it"
+        - "always should (the context) — without you re-typing conventions each session."
+
+  - id: run-skills-before-build
+    when:
+      command: [sbx, run]
+      args:
+        --name: "acme-skills-demo"
+    then:
+      stderr: ["Error: ./acme-skills not built yet — run the docker buildx build step first."]
+      exit: 1
+
+  # ---- Lesson 4 — credentials ----
+
+  - id: secret-acme
+    completes: secret-acme
+    when:
+      command: [sbx, secret, set]
+      args:
+        0: "acme-deploy"
+    then:
+      state: { hasAcmeSecret: true }
+      output:
+        - "? Enter value for acme-deploy: ********************"
+        - { text: "✓ Secret 'acme-deploy' stored in your OS keychain (host).", delay: short }
+        - "  The kit's credential@1 capability says WHERE it may be injected; the proxy"
+        - "  does the injecting. The sandbox only ever sees a placeholder."
+
+  - id: run-api
+    completes: run-api
+    when:
+      command: [sbx, run]
+      args:
+        --name: "acme-auth"
+      state: { hasAcmeSecret: true }
+    then:
+      state: { ranApi: true }
+      output:
+        - { text: "Composing sandbox: sbx/shell:1.1.0 + ./acme-api", delay: short }
+        - "Approve credential binding for 'acme-deploy' → api.acme.example.com? [y/N] y"
+        - { text: "✓ Binding recorded in ~/.config/sbx/credentials.yaml", delay: short }
+        - "✓ Attached. Proving the token never enters the box:"
+        - ""
+        - "$ printenv ACME_API_TOKEN"
+        - "  proxy-managed"
+        - "$ curl -s -H \"Authorization: Bearer $ACME_API_TOKEN\" https://api.acme.example.com/v1/deployments"
+        - '  200  [{ "id": "checkout", "status": "healthy" }]'
+        - "$ curl -s -X POST .../v1/deployments/checkout/rollback"
+        - "  403  network-policy@2 allows GET/HEAD on /v1/** only"
+        - ""
+        - "The agent used your token (200) but can't read it (placeholder), and can't"
+        - "use it to write (403). Egress AND auth, both scoped."
+
+  # Guard: run the credential kit before storing the secret
+  - id: run-api-before-secret
+    when:
+      command: [sbx, run]
+      args:
+        --name: "acme-auth"
+    then:
+      stderr:
+        - "✓ Attached, but the API call fails:"
+        - "$ curl -s -H \"Authorization: Bearer $ACME_API_TOKEN\" https://api.acme.example.com/v1/deployments"
+        - "  401 Unauthorized — no secret bound for service 'acme-deploy'."
+        - "Store it first:  sbx secret set acme-deploy"
+      exit: 1
+
+  # ---- Lesson 5 — configurable kits ----
+
+  - id: run-configured
+    completes: run-configured
+    when:
+      command: [sbx, create]
+      args:
+        --name: "acme-payments"
+        --kit-arg: { any: true }
+    then:
+      state: { configured: true }
+      output:
+        - { text: "Resolving kit args: team=payments, environment=staging (default)", delay: short }
+        - "  ✓ team matches ^[a-z][a-z0-9-]*$"
+        - "  ✓ environment is one of [staging, production]"
+        - { text: "Creating sandbox 'acme-payments'...", delay: pull }
+        - "  Interpolated ${{ kit.args.* }} into the descriptor:"
+        - "    network allow → api.staging.acme.example.com:443"
+        - "    wrote /home/agent/.config/acme/config.json (team: payments, env: staging)"
+        - "    ACME_ENV=staging in the agent's environment"
+        - { text: "✓ One kit, configured per project at create time — no fork needed.", delay: short }
+
+  # Guard: create without the required argument
+  - id: run-configured-missing-arg
+    when:
+      command: [sbx, create]
+      args:
+        --name: "acme-payments"
+    then:
+      stderr:
+        - "error: kit \"./acme-api\" requires an argument: team (acme-api.yaml:9):"
+        - "  Team slug, as used in the Acme API (for example, payments)"
+        - "supply it and re-run:  --kit-arg team=<value>"
+      exit: 1
+
+  - id: cat-sbxenv
+    completes: cat-sbxenv
+    when:
+      command: [cat]
+      args:
+        0: ".sbxenv.yaml"
+    then:
+      output:
+        - "schemaVersion: \"1\""
+        - "name: acme-dev"
+        - "agent: claude"
+        - "kits:"
+        - "  - sbx/shell:1.1.0"
+        - "  - source: ./acme-api"
+        - "    args:"
+        - "      team: payments"
+        - "      environment: staging"
+        - "workspace: ."
+
+  - id: env-run
+    when:
+      command: [sbx, env, run]
+    then:
+      state: { configured: true }
+      output:
+        - "Reading .sbxenv.yaml..."
+        - { text: "Composing: sbx/shell:1.1.0 + ./acme-api (team=payments, environment=staging)", delay: short }
+        - { text: "Creating the sandbox from the shared definition...", delay: pull }
+        - "✓ A teammate clones the repo, runs `sbx env run`, and gets the identical box —"
+        - "  same kit, same args, same policy. The kit + its config, declared not typed."
+
+  # ===================================================================
+  # Lesson 6 — validate + sign the published kit
+  # ===================================================================
+
+  - id: validate-kit
+    completes: validate-kit
+    when:
+      command: [kit-tck, validate]
+      state: { pushed: true }
+    then:
+      output:
+        - "kit-tck 3.0.0-m.14 — validating moby/acme-api:1.0.0"
+        - { text: "  ✓ descriptor present in manifest annotations", delay: short }
+        - "  ✓ capabilities well-formed (network-policy@2, credential@1, agent-context@1)"
+        - "  ✓ multi-platform manifest (linux/amd64, linux/arm64)"
+        - { text: "PASS — the published artifact conforms to the kit spec.", delay: short }
+
+  - id: validate-before-push
+    when:
+      command: [kit-tck, validate]
+    then:
+      stderr: ["Error: moby/acme-api:1.0.0 not found in registry — build with --push first."]
+      exit: 1
+
+  - id: kit-sign
+    when:
+      command: [sbx, kit, sign]
+    then:
+      output:
+        - "Signing moby/acme-api:1.0.0 (cosign-compatible)..."
+        - { text: "✓ Signature pushed. Consumers can enforce it:", delay: short }
+        - "  sbx settings set kit.requireSignature true"
+
+  # ===================================================================
+  # Convenience: poke around the filesystem
+  # ===================================================================
+
+  - id: ls-files
+    when:
+      command: [ls]
+    then:
+      output: [".sbxenv.yaml  acme-api/  acme-skills/  go-toolchain/  req-echo/"]
+
+  - id: cat-reqecho
+    when:
+      command: [cat]
+      args:
+        0: "req-echo/req-echo.yaml"
+    then:
+      output:
+        - "# syntax=docker/sandbox-kit:3"
+        - "schemaVersion: \"3\""
+        - "kind: mixin"
+        - "displayName: req-echo"
+        - "capabilities:"
+        - "  - type: com.docker.sandbox/network-policy@1"
+        - "      runtime: { allow: [httpbin.org] }"
+        - "  - type: com.docker.sandbox/agent-context@1"

@@ -1,15 +1,20 @@
-# Docker Sandboxes 101 — Simspace edition
+# Docker Sandboxes — Simspace edition
 
-The **simulated** version of the Docker Sandboxes 101 course: a fully in-browser
+The **simulated** version of the Docker Sandboxes courses: a fully in-browser
 walkthrough built on [Simspace](https://github.com/dockersamples/simspace). Every
 `sbx` command in the terminal is scripted — no real Docker, backend, or network —
 so it runs the same for everyone, with nothing to install. Great for the
 *concepts* and for learners who can't run Docker locally.
 
-> Want to run the commands for real? See the sibling [`../labspace/`](../labspace/)
-> edition, which drives an actual Docker environment.
+> Want to run the 101 commands for real? See the sibling
+> [`../labspace/`](../labspace/) edition, which drives an actual Docker environment.
 
-The single lab lives in [`labs/docker-sandbox-101/`](labs/docker-sandbox-101/).
+This edition carries the whole **101 → 201 → 301** ladder, each lab paired with a
+workshop slide deck:
+
+- [`labs/docker-sandbox-101/`](labs/docker-sandbox-101/) — Get started (+ slides)
+- [`labs/docker-sandbox-201/`](labs/docker-sandbox-201/) — Kits (+ slides)
+- [`labs/docker-sandbox-301/`](labs/docker-sandbox-301/) — Cloud & the Agentic Platform (+ slides)
 
 You edit content under [`labs/`](labs/) — each entry in its own `labs/<id>/`
 directory. The app that runs them is a prebuilt image, and content is loaded at
