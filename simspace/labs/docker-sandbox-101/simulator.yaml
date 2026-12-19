@@ -19,7 +19,10 @@ settings:
 
 defaults:
   unmatched:
-    stderr: ["Error: that command isn't part of this lab yet. Use the Run buttons in the instructions."]
+    stderr:
+      - "This terminal is simulated, so it only knows the commands used in this lab."
+      - "Click Run on a code block in the lesson, or type that command exactly as shown."
+      - "Type `help` to see what you can run here."
     exit: 1
 
 scenarios:
@@ -38,6 +41,19 @@ scenarios:
         - { text: "==> Downloading sbx", delay: pull }
         - "==> Installing sbx from docker/tap"
         - "🍺  /opt/homebrew/Cellar/sbx: 7 files, 48MB"
+        - { text: "Run `sbx login` to get started.", delay: short }
+
+  # Windows install path mentioned in lesson 2 (same result as Homebrew).
+  - id: install-sbx-windows
+    completes: install-sbx
+    when:
+      command: [winget, install]
+    then:
+      state: { installed: true }
+      output:
+        - { text: "Found Docker Sandboxes CLI [Docker.sbx]", delay: short }
+        - { text: "Downloading sbx installer", delay: pull }
+        - "Successfully installed"
         - { text: "Run `sbx login` to get started.", delay: short }
 
   - id: login-sbx
@@ -136,6 +152,66 @@ scenarios:
         - "NAME                        AGENT    STATUS    WORKSPACE"
         - "claude-docker-sandbox-101   claude   running   ~/docker-sandbox-101"
 
+  - id: list-sandboxes-empty
+    when:
+      command: [sbx, ls]
+    then:
+      output:
+        - "No sandboxes yet. Create one with `sbx run claude`."
+
+  # ---- Lesson 2: Push on the walls (try to break out) ----
+
+  - id: wall-ssh
+    when:
+      command: [cat]
+      args:
+        0: "~/.ssh/id_rsa"
+    then:
+      stderr:
+        - "cat: ~/.ssh/id_rsa: No such file or directory"
+        - "  Only your project folder is mounted into the sandbox. ~/.ssh stays on the host."
+      exit: 1
+
+  - id: wall-curl-allowed
+    when:
+      command: [curl]
+      args:
+        0: "https://api.internal.example.com"
+      state: { allowedHost: true }
+    then:
+      output:
+        - "HTTP/1.1 200 OK"
+        - "  api.internal.example.com is on your allowlist, so the proxy let it through."
+
+  - id: wall-curl-blocked
+    when:
+      command: [curl]
+      args:
+        0: { any: true }
+    then:
+      stderr:
+        - "curl: (56) Blocked by the sandbox proxy: {{ args.0 }} is not on the allowlist."
+        - "  Only you can allow it, from the host:  sbx policy allow network <host>"
+      exit: 56
+
+  - id: wall-curl-other
+    when:
+      command: [curl]
+    then:
+      stderr:
+        - "curl: (56) Blocked by the sandbox proxy: that host is not on the allowlist."
+        - "  Only you can allow it, from the host:  sbx policy allow network <host>"
+      exit: 56
+
+  - id: wall-printenv
+    when:
+      command: [printenv]
+    then:
+      output:
+        - "proxy-managed"
+        - "  That's a placeholder. The real key stays in your OS keychain and the"
+        - "  proxy swaps it in on the way out. The agent never holds it."
+
   # ---- Lesson 3: Customize your sandbox with kits ----
 
   - id: allow-network
@@ -198,3 +274,25 @@ scenarios:
       output:
         - "def greet(name: str) -> str:"
         - "    return f\"Hello, {name}!\""
+
+  # ---- Help: what this simulated terminal understands ----
+
+  - id: help
+    when:
+      command: [help]
+    then:
+      output:
+        - "Commands you can run in this lab:"
+        - "  brew install docker/tap/sbx      (or: winget install -h Docker.sbx)"
+        - "  sbx login"
+        - "  sbx secret set -g anthropic"
+        - "  sbx run claude"
+        - "  sbx ls"
+        - "  cat ~/.ssh/id_rsa                try to read your SSH keys"
+        - "  curl https://evil.example.com    try to reach a host that isn't allowed"
+        - "  printenv ANTHROPIC_API_KEY       see what the agent sees"
+        - "  sbx policy allow network api.internal.example.com"
+        - "  sbx run claude --kit dockersamples/python-dev:latest"
+        - "  cat .sbxenv.yaml"
+        - "  sbx env run"
+        - "  ls, cat app.py"

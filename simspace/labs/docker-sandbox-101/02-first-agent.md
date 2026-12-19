@@ -65,11 +65,25 @@ One sandbox, one agent, one workspace. That's your first agent, boxed.
 
 ## Push on the walls
 
-Try to break out (all simulated here, but these are real behaviors):
+Try to break out (all simulated here, but these are real behaviors).
 
-- The agent can't read `~/.ssh` — it isn't mounted.
-- An outbound call to a host that isn't allowed is dropped by the proxy.
-- The agent never sees your `anthropic` key, even while using it.
+The agent can't read `~/.ssh`, because it isn't mounted:
+
+```bash
+cat ~/.ssh/id_rsa
+```
+
+An outbound call to a host that isn't allowed is dropped by the proxy:
+
+```bash
+curl https://evil.example.com
+```
+
+The agent never sees your `anthropic` key, even while using it:
+
+```bash
+printenv ANTHROPIC_API_KEY
+```
 
 ----
 

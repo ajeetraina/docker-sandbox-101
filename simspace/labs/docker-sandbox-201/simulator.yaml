@@ -30,7 +30,10 @@ settings:
 
 defaults:
   unmatched:
-    stderr: ["Error: that command isn't part of this lab yet. Use the Run buttons in the instructions."]
+    stderr:
+      - "This terminal is simulated, so it only knows the commands used in this lab."
+      - "Click Run on a code block in the lesson, or type that command exactly as shown."
+      - "Type `help` to see what you can run here."
     exit: 1
 
 scenarios:
@@ -398,11 +401,22 @@ scenarios:
   - id: kit-sign
     when:
       command: [sbx, kit, sign]
+      state: { pushed: true }
     then:
       output:
         - "Signing moby/acme-api:1.0.0 (cosign-compatible)..."
         - { text: "✓ Signature pushed. Consumers can enforce it:", delay: short }
         - "  sbx settings set kit.requireSignature true"
+
+  # Guard: sign before the kit is published
+  - id: kit-sign-before-push
+    when:
+      command: [sbx, kit, sign]
+    then:
+      stderr:
+        - "Error: moby/acme-api:1.0.0 not found in the registry, so there is nothing to sign."
+        - "Push it first (step 2), then sign the published kit."
+      exit: 1
 
   # ===================================================================
   # Convenience: poke around the filesystem
@@ -429,3 +443,22 @@ scenarios:
         - "  - type: com.docker.sandbox/network-policy@1"
         - "      runtime: { allow: [httpbin.org] }"
         - "  - type: com.docker.sandbox/agent-context@1"
+
+  # ===================================================================
+  # Help: what this simulated terminal understands
+  # ===================================================================
+
+  - id: help
+    when:
+      command: [help]
+    then:
+      output:
+        - "Commands you can run in this lab (copy them from the lesson):"
+        - "  docker buildx build -f <kit>/<kit>.yaml ...      build a kit"
+        - "  sbx run sbx/shell:1.1.0 --name <name> --kit ...  run a sandbox with a kit"
+        - "  sbx secret set acme-deploy"
+        - "  sbx create sbx/shell:1.1.0 --name acme-payments --kit ./acme-api --kit-arg team=payments"
+        - "  cat .sbxenv.yaml, sbx env run"
+        - "  docker login, kit-tck validate, sbx kit sign"
+        - "  ls, cat req-echo/req-echo.yaml"
+        - "Tip: the sandbox names in the lesson (req-echo-test, hello-go, ...) matter here."

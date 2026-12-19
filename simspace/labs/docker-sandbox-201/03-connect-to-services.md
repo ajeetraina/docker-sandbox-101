@@ -72,8 +72,9 @@ sbx secret set acme-deploy
 sbx run sbx/shell:1.1.0 --name acme-auth --kit ./acme-api
 ```
 
-> Curious what happens with no secret? Run step 2 **before** step 1 — the call
-> comes back `401`, because nothing is bound to the `acme-deploy` service yet.
+> Curious what happens with no secret? Run step 2 **before** step 1 — the sandbox
+> isn't created at all, because the kit needs the `acme-deploy` credential and
+> nothing is stored for it yet. The error tells you the exact command to fix it.
 
 Read the proof in the output: `printenv` shows `proxy-managed` (not the token), a
 `GET` returns `200` (the proxy injected the real key), and a `POST` returns `403`

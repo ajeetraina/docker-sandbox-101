@@ -16,8 +16,8 @@ Everything is **simulated** — click **Run**.
 docker login
 ```
 
-> Try the push **before** logging in — it fails with `denied: requested access`,
-> the ordinary registry error. Nothing kit-specific about it.
+> Try the push **before** logging in — it fails with `push access denied`, the
+> ordinary registry error. Nothing kit-specific about it.
 
 ## 2. Build multi-platform and push
 

@@ -20,7 +20,10 @@ settings:
 
 defaults:
   unmatched:
-    stderr: ["Error: that command isn't part of this lab yet. Use the Run buttons in the instructions."]
+    stderr:
+      - "This terminal is simulated, so it only knows the commands used in this lab."
+      - "Click Run on a code block in the lesson, or type that command exactly as shown."
+      - "Type `help` to see what you can run here."
     exit: 1
 
 scenarios:
@@ -311,3 +314,22 @@ scenarios:
         - "  - source: ."
         - "secrets:"
         - "  openai: { command: printf '%s' \"$OPENAI_API_KEY\" }"
+
+  # ---- Help: what this simulated terminal understands ----
+
+  - id: help
+    when:
+      command: [help]
+    then:
+      output:
+        - "Commands you can run in this lab (copy them from the lesson):"
+        - "  sbx diagnose --cloud, sbx move my-project --to cloud"
+        - "  cat launch.sh, cat teardown.sh"
+        - "  sbx secret set openai --cloud"
+        - "  sbx run -d --name codex-demo ... codex --cloud"
+        - "  sbx attach codex-demo --cloud, sbx ls --cloud, sbx rm --force codex-demo --cloud"
+        - "  sbx policy init | deny | ls ... --cloud"
+        - "  sbx exec codex-dhi-demo codex mcp add | list ... --cloud"
+        - "  cat dhi-mixin/sbxenv.yaml, sbx env plan, sbx env run"
+        - "  cagent run github-todo.yaml, docker model run ai/smollm2 \"Hi\""
+        - "  sbx prune --cloud"
