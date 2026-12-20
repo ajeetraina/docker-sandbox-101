@@ -185,6 +185,89 @@ scenarios:
         - "No sandboxes found"
         - "  (run `sbx run claude` first)"
 
+  # Windows install line from the prose. Learners type it; the terminal here is
+  # macOS, so point them at the brew step instead of the generic fallback.
+  - id: winget-install
+    when:
+      command: [winget]
+    then:
+      stderr:
+        - "winget: command not found — this terminal simulates macOS."
+        - "On Windows, `winget install -h Docker.sbx` installs the same CLI. Here, run `brew install docker/tap/sbx`."
+      exit: 127
+
+  # ---- Push on the walls: run INSIDE the sandbox (sbx v0.57.0 real output) ----
+
+  - id: wall-ssh
+    when:
+      command: [cat]
+      args:
+        0: "~/.ssh/id_rsa"
+      state: { running: true }
+    then:
+      stderr: ["cat: /home/agent/.ssh/id_rsa: No such file or directory"]
+      exit: 1
+
+  - id: wall-network
+    when:
+      command: [curl]
+      args:
+        0: "https://example.org"
+      state: { running: true }
+    then:
+      output:
+        - "Approval required for example.org:443."
+        - ""
+        - "Review and respond with:"
+        - "  sbx policy approval ls"
+
+  # Any other URL from inside the box: same proxy behaviour. The URL is echoed
+  # as typed, because the simulator cannot split the host out of it.
+  - id: wall-network-other
+    when:
+      command: [curl]
+      args:
+        0: { any: true }
+      state: { running: true }
+    then:
+      output:
+        - "Approval required for {{ args.0 }} — the host isn't on your allowlist."
+        - ""
+        - "Review and respond with:"
+        - "  sbx policy approval ls"
+
+  - id: wall-key
+    when:
+      command: [printenv]
+      state: { running: true }
+    then:
+      output: ["(no output — no ANTHROPIC_* variable exists inside the sandbox)"]
+      exit: 1
+
+  # Guards: wall checks clicked before the sandbox exists run on your host.
+  - id: wall-before-run
+    when:
+      command: [cat]
+      args:
+        0: "~/.ssh/id_rsa"
+    then:
+      stderr: ["That check is meant to run INSIDE the sandbox. Run `sbx run claude` first, then try again."]
+      exit: 1
+
+  - id: walls-before-run
+    when:
+      command: [curl]
+    then:
+      stderr: ["That check is meant to run INSIDE the sandbox. Run `sbx run claude` first, then try again."]
+      exit: 1
+
+  - id: key-before-run
+    when:
+      command: [printenv]
+    then:
+      stderr: ["That check is meant to run INSIDE the sandbox. Run `sbx run claude` first, then try again."]
+      exit: 1
+
   # ---- Lesson 3: Customize your sandbox with kits ----
 
   - id: allow-network

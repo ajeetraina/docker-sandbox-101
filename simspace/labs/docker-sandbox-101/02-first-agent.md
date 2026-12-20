@@ -65,11 +65,28 @@ One sandbox, one agent, one workspace. That's your first agent, boxed.
 
 ## Push on the walls
 
-Try to break out (all simulated here, but these are real behaviors):
+Try to break out. On a real machine, open a shell in the box with
+`sbx exec -it claude-docker-sandbox-101 bash` (or ask the agent to run these);
+here, just click **Run**. The output is what sbx v0.57 really prints.
 
-- The agent can't read `~/.ssh` — it isn't mounted.
-- An outbound call to a host that isn't allowed is dropped by the proxy.
-- The agent never sees your `anthropic` key, even while using it.
+Your `~/.ssh` isn't mounted, so the keys aren't there:
+
+```bash
+cat ~/.ssh/id_rsa
+```
+
+A host that isn't on your allowlist is held at the proxy until you approve it:
+
+```bash
+curl https://example.org
+```
+
+The agent never sees your `anthropic` key, even while using it. The proxy adds
+it on the way out:
+
+```bash
+printenv | grep -i anthropic
+```
 
 ----
 
