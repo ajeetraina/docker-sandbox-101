@@ -1,5 +1,12 @@
 version: "2.0"
 
+# OUTPUT FIDELITY
+# Every command below was run for real with sbx v0.57.0 on macOS; the output is
+# the real tool output, trimmed of image digests, download progress, and paths.
+# `sbx login` and `sbx secret set` are interactive, so theirs is matched to the
+# real prompts. Run buttons never fall through to `defaults.unmatched`: each
+# out-of-order click has a guard that says which step to run first.
+
 metadata:
   id: docker-sandbox-101
   title: "Docker Sandboxes 101"
@@ -11,6 +18,8 @@ state:
   loggedIn: false
   hasSecret: false
   running: false
+  kitRunning: false
+  envRunning: false
   allowedHost: false
 
 settings:
@@ -34,11 +43,12 @@ scenarios:
     then:
       state: { installed: true }
       output:
-        - { text: "==> Fetching docker/tap/sbx", delay: short }
+        - { text: "==> Fetching downloads for: sbx", delay: short }
         - { text: "==> Downloading sbx", delay: pull }
-        - "==> Installing sbx from docker/tap"
-        - "🍺  /opt/homebrew/Cellar/sbx: 7 files, 48MB"
-        - { text: "Run `sbx login` to get started.", delay: short }
+        - "==> Installing Cask sbx"
+        - "==> Moving App 'Sbx.app' to '/opt/homebrew/Caskroom/sbx/0.57.0/Sbx.app'"
+        - "==> Linking Binary 'sbx' to '/opt/homebrew/bin/sbx'"
+        - { text: "🍺  sbx was successfully installed!", delay: short }
 
   - id: login-sbx
     completes: login-sbx
@@ -48,8 +58,8 @@ scenarios:
     then:
       state: { loggedIn: true }
       output:
-        - "Opening your browser to authenticate..."
-        - { text: "✓ Authenticated as you@example.com", delay: short }
+        - "Opening your browser to sign in to Docker..."
+        - { text: "✓ Signed in as you@example.com", delay: short }
         - ""
         - "Choose a default network policy:"
         - "  Open         — all outbound traffic allowed"
@@ -75,9 +85,18 @@ scenarios:
     then:
       state: { hasSecret: true }
       output:
-        - "? Enter value for anthropic: ********************"
-        - { text: "✓ Secret 'anthropic' stored in your OS keychain (global).", delay: short }
-        - "  The proxy injects it into outbound API calls — the raw key never enters a sandbox."
+        - "Enter secret: ********************"
+        - { text: "Saved secret anthropic (global)", delay: short }
+
+  # Guard: storing a secret before install/login
+  - id: secret-before-login
+    when:
+      command: [sbx, secret, set]
+    then:
+      stderr:
+        - "Error: not signed in to Docker."
+        - "  try: sbx login"
+      exit: 1
 
   # Must come before `run-agent`: `sbx run claude --kit ...` also matches the
   # plainer scenario, and first-match-wins by document order.
@@ -87,14 +106,27 @@ scenarios:
       command: [sbx, run]
       args:
         --kit: { any: true }
+      state: { hasSecret: true }
     then:
-      state: { running: true }
+      state: { kitRunning: true }
       output:
-        - { text: "Resolving kit 'dockersamples/python-dev:latest'...", delay: short }
-        - { text: "Layering kit into the sandbox image...", delay: pull }
-        - "  + python 3.12, pip, pytest, ruff"
-        - "  + network rules: pypi.org, files.pythonhosted.org"
-        - { text: "✓ Sandbox ready with kit. Attaching...", delay: short }
+        - "SANDBOX"
+        - "  Name:       claude-mise"
+        - "  Agent:      claude"
+        - "  Kits:       docker.io/sbx/claude@sha256:95eb7138d386…"
+        - "              sbx/mise"
+        - "  Workspace:  /Users/you/docker-sandbox-101 (rw)"
+        - ""
+        - "AGENT"
+        - "    assembling kit image from 2 kits"
+        - "    loading kit image docker.io/sbx/claude@sha256:95eb7138d386…"
+        - "    loading kit image docker.io/sbx/mise:2026.12.9-1"
+        - { text: "  ✓ assembled kit image (4 layers)", delay: pull }
+        - "    running 7 install commands"
+        - "      ✓ Hook `mise activate bash` into ~/.bashrc for interactive sh… (kit=mise, user=1000, 15ms)"
+        - "      ✓ Activate mise shims in the workload's non-interactive shells (kit=mise, user=0, 8ms)"
+        - ""
+        - { text: "  ✓ Created sandbox claude-mise", delay: short }
 
   - id: run-agent
     completes: run-agent
@@ -106,11 +138,19 @@ scenarios:
     then:
       state: { running: true }
       output:
-        - { text: "Creating sandbox 'claude-docker-sandbox-101'...", delay: short }
-        - { text: "Pulling sandbox image (first run only)...", delay: pull }
-        - "Booting microVM — separate kernel, isolated Docker daemon, proxied network."
-        - "Mounting workspace: /Users/you/docker-sandbox-101"
-        - { text: "✓ Sandbox ready. Attaching to claude...", delay: short }
+        - "info: \"claude\" now ships as a kit; resolving docker.io/sbx/claude:latest"
+        - ""
+        - "SANDBOX"
+        - "  Name:       claude-docker-sandbox-101"
+        - "  Agent:      claude"
+        - "  Kit:        docker.io/sbx/claude@sha256:95eb7138d386…"
+        - "  Workspace:  /Users/you/docker-sandbox-101 (rw)"
+        - ""
+        - "IMAGE"
+        - "  ○ image — pulling…"
+        - { text: "  ✓ image — ready · 363.8 MB", delay: pull }
+        - ""
+        - { text: "  ✓ Created sandbox claude-docker-sandbox-101", delay: short }
         - ""
         - "  Claude Code is now running INSIDE the sandbox."
         - "  It can see your project — and nothing else on your machine."
@@ -123,7 +163,7 @@ scenarios:
     then:
       stderr:
         - "Error: no credentials found for agent 'claude'."
-        - "Run `sbx secret set -g anthropic` first."
+        - "Run `sbx secret set anthropic` first."
       exit: 1
 
   - id: list-sandboxes
@@ -133,8 +173,17 @@ scenarios:
       state: { running: true }
     then:
       output:
-        - "NAME                        AGENT    STATUS    WORKSPACE"
-        - "claude-docker-sandbox-101   claude   running   ~/docker-sandbox-101"
+        - "SANDBOX                     AGENT    STATUS      PORTS   WORKSPACE                     CREATED"
+        - "claude-docker-sandbox-101   claude   ● running           /Users/you/docker-sandbox-101   1m"
+
+  # Guard: listing before anything is running — the real empty-list output
+  - id: list-sandboxes-empty
+    when:
+      command: [sbx, ls]
+    then:
+      output:
+        - "No sandboxes found"
+        - "  (run `sbx run claude` first)"
 
   # ---- Lesson 3: Customize your sandbox with kits ----
 
@@ -147,8 +196,7 @@ scenarios:
     then:
       state: { allowedHost: true }
       output:
-        - "✓ Allowed outbound: {{ args.0 }}"
-        - "  The agent can now reach it. You — not the agent — control this list."
+        - "Added rule 4d031477-5357-401a-a0df-0cf2dafb1e45 to policy local (scope: global): {{ args.0 }} [tcp]"
 
   # ---- Lesson 4: Define and share your environment ----
 
@@ -157,13 +205,15 @@ scenarios:
     when:
       command: [cat]
       args:
-        0: ".sbxenv.yaml"
+        0: "sbxenv.yaml"
     then:
       output:
         - "schemaVersion: \"1\""
+        - "name: claude-env"
         - "agent: claude"
+        - "workspace: ."
         - "kits:"
-        - "  - docker.io/dockersamples/python-dev:latest"
+        - "  - docker.io/sbx/mise:latest"
         - "ports:"
         - "  - sandbox: 8000"
         - "    host: 8000"
@@ -173,13 +223,33 @@ scenarios:
     when:
       command: [sbx, env, run]
     then:
-      state: { running: true }
+      state: { envRunning: true }
       output:
-        - "Reading .sbxenv.yaml..."
-        - { text: "Resolving kit 'dockersamples/python-dev:latest'...", delay: short }
-        - { text: "Creating sandbox from the shared definition...", delay: pull }
-        - "Publishing port 8000 → your browser."
-        - { text: "✓ Anyone who runs this gets the exact same sandbox.", delay: short }
+        - "ENVIRONMENT"
+        - "  Name:  claude-env"
+        - "  File:  /Users/you/docker-sandbox-101/sbxenv.yaml"
+        - ""
+        - "SANDBOX"
+        - "  + claude-env"
+        - "      agent: claude"
+        - "KITS"
+        - "  + docker.io/sbx/mise:latest"
+        - "PORTS"
+        - "  + 8000/tcp4"
+        - "      host: 8000"
+        - ""
+        - "  3 to add · 0 to change · 0 to destroy"
+        - "? Apply this plan? Yes"
+        - ""
+        - "SANDBOX"
+        - "  Name:       claude-env"
+        - "  Kits:       docker.io/sbx/claude@sha256:95eb7138d386…"
+        - "              docker.io/sbx/mise:latest"
+        - "  Workspace:  /Users/you/docker-sandbox-101 (rw)"
+        - "              /Users/you/docker-sandbox-101/sbxenv.yaml (ro)"
+        - { text: "  ✓ assembled kit image (4 layers)", delay: pull }
+        - { text: "  ✓ Created sandbox claude-env", delay: short }
+        - "      ports 127.0.0.1:8000->8000/tcp4"
 
   # ---- Convenience: let learners poke around the filesystem ----
 
@@ -187,7 +257,7 @@ scenarios:
     when:
       command: [ls]
     then:
-      output: [".sbxenv.yaml  app.py"]
+      output: ["app.py  sbxenv.yaml"]
 
   - id: cat-app
     when:

@@ -48,7 +48,7 @@ You can now:
   a boundary a container doesn't give;
 - `install` → `login` → `secret set` → `run` an agent in a real sandbox;
 - customize it with a **network rule** and a **kit**, no Dockerfile;
-- capture the whole environment in **`.sbxenv.yaml`** and reproduce it with
+- capture the whole environment in **`sbxenv.yaml`** and reproduce it with
   `sbx env run`.
 
 Next stop: **Docker Sandboxes 201** — authoring kits, network policy in depth,

@@ -20,20 +20,21 @@ flowchart TB
   AGENTS --> SBX
 ```
 
-- **cagent** — Docker's open-source agent runtime. An agent is **one YAML file**:
-  model + instructions + tools (via MCP) + delegation, distributable over OCI
-  registries. Everything is **simulated** — try it:
-
-```bash
-cagent run github-todo.yaml
-```
-
 - **Docker Model Runner** — run and serve models (from Docker Hub, OCI, or Hugging
   Face) behind an OpenAI-compatible API. This is the "models" layer agents reason
-  with:
+  with. Everything is **simulated** — try it:
 
 ```bash
 docker model run ai/smollm2 "Hi"
+```
+
+- **Docker Agent** (formerly *cagent*) — Docker's open-source agent runtime. An
+  agent is **one YAML file**: model + instructions + tools (via MCP) +
+  delegation, distributable over OCI registries. Run one from the agent catalog
+  on the local model you just pulled — no API key needed:
+
+```bash
+docker agent run agentcatalog/pirate --model dmr/ai/smollm2 --exec "Say hi in one short sentence."
 ```
 
 - **MCP Gateway + Catalog** — the tools layer you met in lesson 4.
@@ -46,14 +47,28 @@ Runner and the MCP Gateway itself — the whole platform composes.
 Cloud compute means you can run **many** agents in parallel — a fleet reviewing
 PRs, or the demo repo's Go SDK spinning up N sandboxes at once and racing them.
 The one discipline that keeps the bill sane: **tear everything down.** A running
-box bills; paused snapshots expire after 7 days anyway.
+box bills; paused snapshots expire after 7 days anyway. Remove the DHI box from
+lesson 3:
 
 ```bash
-sbx prune --cloud
+sbx rm --force codex-dhi-demo --cloud
 ```
 
-That's the mirror of every `launch.sh` — `teardown.sh`, applied to the whole
-fleet. Bring-up and teardown are a pair; never do one without the other.
+…and the local one `sbx env` made in lesson 5:
+
+```bash
+sbx env rm dhi-mixin
+```
+
+Then confirm nothing is left running in the cloud:
+
+```bash
+sbx ls --cloud
+```
+
+(`sbx prune` cleans up stopped *local* sandboxes; it isn't supported with
+`--cloud` yet, so cloud teardown is `rm` by name — exactly what `teardown.sh`
+does.) Bring-up and teardown are a pair; never do one without the other.
 
 ----
 

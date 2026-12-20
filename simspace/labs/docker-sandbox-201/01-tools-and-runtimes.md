@@ -52,8 +52,20 @@ sbx run sbx/shell:1.1.0 --name hello-go --kit ./go-toolchain
 ```
 
 Watch the phases in the output: the install hook runs `go mod download` once
-(install-phase network open), then the agent attaches with `go` on `PATH`, the
-module cache warm, and the install-phase network **closed**.
+(a no-op here — there's no `go.mod` yet), then you land in a shell with `go` on
+`PATH`. Check it:
+
+```bash
+go version
+```
+
+```bash
+ls /usr/share/sandbox/kit/
+```
+
+Every kit composed into the box leaves its sources under
+`/usr/share/sandbox/kit/<name>` — here the `shell` workload and your
+`go-toolchain` mixin.
 
 > `GOTOOLCHAIN=local` and a proxy-only `GOPROXY` mean the agent can't be tricked
 > into fetching a different toolchain or a module off some random Git host.

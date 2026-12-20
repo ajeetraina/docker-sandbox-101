@@ -76,9 +76,20 @@ Compose it onto the `sbx/shell` workload:
 sbx run sbx/shell:1.1.0 --name req-echo-test --kit ./req-echo
 ```
 
-Read the output: the tool the kit added **works**, and the one host it allowed
-(`httpbin.org`) is reachable — but any *other* host (`postman-echo.com`) stops at
-the proxy with **`Approval required`**, waiting for *your* say-so. The kit carried
+`sbx run` drops you into a shell inside the sandbox. Try the tool the kit added,
+then a host the kit did **not** allow:
+
+```bash
+req-echo 'orders?status=open'
+```
+
+```bash
+curl -sS https://postman-echo.com/get
+```
+
+The tool **works** and the one host it allowed (`httpbin.org`) is reachable —
+but `postman-echo.com` stops at the proxy with **`Approval required`**, waiting
+for *your* say-so. The kit carried
 the tool **and** the policy that tool needs, together.
 
 ----

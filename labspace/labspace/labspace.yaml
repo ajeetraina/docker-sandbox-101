@@ -8,7 +8,7 @@ description: |
   Get started with Docker Sandboxes. Learn the mental model (box, door guard,
   pretend key, kits), run your first AI agent in a real sandbox, customize it
   with kits and network rules, and capture the whole environment in a
-  `.sbxenv.yaml` anyone can reproduce.
+  `sbxenv.yaml` anyone can reproduce.
 
 sections:
   - title: What is a sandbox?

@@ -1,5 +1,5 @@
 title: "Docker Sandboxes 301 — Cloud & the Agentic Platform"
-description: "Take sandboxes off the laptop. Run agents in Docker Cloud Sandboxes with bring-up/teardown scripts, enforce network policy at the edge, wire in tools over MCP, make it reproducible with a kit + .sbxenv.yaml, and see where sandboxes fit in Docker's agentic platform. Every command is simulated."
+description: "Take sandboxes off the laptop. Run agents in Docker Cloud Sandboxes with bring-up/teardown scripts, enforce network policy at the edge, wire in tools over MCP, make it reproducible with a kit + sbxenv.yaml, and see where sandboxes fit in Docker's agentic platform. Every command is simulated."
 
 catalog:
   icon: cloud
@@ -80,12 +80,13 @@ files:
   dhi-mixin/sbxenv.yaml: |
     # Declarative version of launch.sh: name the workload, compose the DHI mixin
     # on top, provision secrets. One file, reproducible.
-    #   sbx env plan  |  sbx env run  |  sbx env rm
+    #   sbx env plan dhi-mixin  |  sbx env run dhi-mixin  |  sbx env rm dhi-mixin
+    # `workspace:` makes this a LOCAL sandbox (cloud sandboxes can't mount a host dir).
     schemaVersion: "1"
     name: codex-dhi-demo
-    agent: sbx-kit-codex
+    agent: codex
     kits:
-      - source: docker/sbx-kit-codex:0.162.1
+      - source: sbx/codex:latest
       - source: .
     workspace: .
     sandboxOptions:

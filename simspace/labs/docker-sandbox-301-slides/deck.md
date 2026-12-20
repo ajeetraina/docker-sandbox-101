@@ -16,8 +16,8 @@ Note: 101 was the mental model, 201 was authoring kits. 301 takes the same box i
 - The **bring-up / teardown** loop (`launch.sh` ↔ `teardown.sh`)
 - **Policy at the edge** — deny beats allow; steering vs enforcement
 - Tools over **MCP** and the **MCP Gateway**
-- One file to **reproduce** it all — kit + `.sbxenv.yaml`
-- Where it fits: the **Docker Agentic Platform** (cagent · Model Runner · MCP)
+- One file to **reproduce** it all — kit + `sbxenv.yaml`
+- Where it fits: the **Docker Agentic Platform** (Docker Agent · Model Runner · MCP)
 
 Note: Six ideas, ending at the platform view. The through-line: nothing about the security model changes when you go to the cloud.
 
@@ -103,7 +103,7 @@ flowchart LR
 
 ```bash no-run-button
 sbx --cloud policy init balanced --sandbox codex-dhi-demo
-sbx --cloud policy deny  network cgr.dev,*.cgr.dev,wolfi.dev --sandbox codex-dhi-demo
+sbx --cloud policy deny  network 'cgr.dev,*.cgr.dev,wolfi.dev' --sandbox codex-dhi-demo
 ```
 
 > An `AGENTS.md` *steers* the agent toward DHI. The **deny** rule means that even
@@ -154,25 +154,25 @@ Note: Everything in lessons 2–4 collapses into a kit plus an env file.
 
 ---
 
-# Kit + `.sbxenv.yaml` = no drift
+# Kit + `sbxenv.yaml` = no drift
 
 ```yaml no-run-button
 # sbxenv.yaml
-agent: sbx-kit-codex
+agent: codex
 kits:
-  - source: docker/sbx-kit-codex:0.162.1
+  - source: sbx/codex:latest
   - source: .            # the DHI mixin: allow + deny + MCP hook
 secrets:
   openai: { command: printf '%s' "$OPENAI_API_KEY" }
 ```
 
 ```bash no-run-button
-sbx env run      # agent + policy + deny + MCP, from one file
+sbx env run dhi-mixin   # agent + policy + deny + MCP, from one file
 ```
 
 > The imperative `launch.sh` and this declarative file are two routes to the same
-> box. The env file is what you hand a team — it's 201's kit model driving a
-> cloud sandbox.
+> box. The env file is what you hand a team — it's 201's kit model, run locally
+> (`workspace:` mounts the project; drop it to target `--cloud`).
 
 Note: This closes the loop with 201. Scripts for a demo; kit + env file for a team.
 
@@ -192,17 +192,17 @@ Note: Sandboxes are the runtime layer. Here's the rest of the stack.
 
 ```mermaid
 flowchart TB
-  AGENTS["🤖 Agents — cagent"] --> MODELS["🧠 Models — Model Runner"]
+  AGENTS["🤖 Agents — Docker Agent"] --> MODELS["🧠 Models — Model Runner"]
   AGENTS --> MCPL["🔌 Tools — MCP Gateway + Catalog"]
   AGENTS --> SBXL["📦 Runtime — Docker Sandboxes"]
 ```
 
-- **cagent** — an agent as one YAML file (model + tools + delegation), shipped
+- **Docker Agent** (formerly cagent) — an agent as one YAML file (model + tools + delegation), shipped
   over OCI.
 - **Model Runner** — serve models behind an OpenAI-compatible API.
 - A sandbox has its own Docker daemon, so it can run the whole platform itself.
 
-> Scale: run many in parallel; **always `sbx --cloud prune`** after.
+> Scale: run many in parallel; **always `sbx --cloud rm` what you started** (`prune` is local-only for now).
 
 Note: The platform composes with the familiar Docker workflow. The discipline that never changes: bring-up and teardown are a pair.
 

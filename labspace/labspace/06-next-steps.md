@@ -23,7 +23,7 @@ demand. See the **Sandboxes API and SDK** in the docs.
   a boundary a container doesn't give;
 - `install` → `login` → `secret set` → `run` an agent in a real sandbox;
 - customize it with a **network rule** and a **kit**, no Dockerfile;
-- capture the environment in **`.sbxenv.yaml`** and reproduce it with `sbx env run`.
+- capture the environment in **`sbxenv.yaml`** and reproduce it with `sbx env run`.
 
 ## Where to go next
 
@@ -31,7 +31,7 @@ demand. See the **Sandboxes API and SDK** in the docs.
   network policy in depth, credential and secret management, multi-workspace and
   branch mode, CI integration.
 - **Docker Sandboxes 301 — Production & platform:** build and distribute kits,
-  team `.sbxenv.yaml` environments, security hardening and the microVM threat
+  team `sbxenv.yaml` environments, security hardening and the microVM threat
   model, the Sandboxes API/SDK, and sandboxes in CI/CD at scale.
 
 See the roadmap in the repository README, and the official docs at

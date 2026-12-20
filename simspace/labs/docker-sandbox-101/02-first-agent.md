@@ -33,12 +33,12 @@ npm and PyPI still work. You can tighten or loosen it per sandbox later.
 Your key goes into the OS keychain, *outside* any sandbox:
 
 ```bash
-sbx secret set -g anthropic
+sbx secret set anthropic
 ```
 
-The `-g` makes it global (available to every sandbox you create). Read the
-output: the proxy injects this key into outbound API calls — **the raw value
-never enters the box.** That's the "pretend key" from lesson 1, made concrete.
+Service secrets are global by default (available to every sandbox you create);
+add `--sandbox <name>` to scope one to a single box. The proxy injects this key
+into outbound API calls — **the raw value never enters the box.** That's the "pretend key" from lesson 1, made concrete.
 
 ## 4. Run your first agent
 

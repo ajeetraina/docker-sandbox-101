@@ -1,5 +1,5 @@
 title: "Docker Sandboxes 201 — Kits"
-description: "Author your own Docker Sandbox kits — package tools and runtimes, give agents reusable skills, connect to services without exposing credentials, make kits configurable, capture them in .sbxenv.yaml, and publish. Every command is simulated, so there's nothing to install."
+description: "Author your own Docker Sandbox kits — package tools and runtimes, give agents reusable skills, connect to services without exposing credentials, make kits configurable, capture them in sbxenv.yaml, and publish. Every command is simulated, so there's nothing to install."
 
 # Catalog card metadata. labs.json is GENERATED from this block — never edit it by hand.
 catalog:
@@ -121,11 +121,11 @@ files:
               - domain: api.acme.example.com
                 header: Authorization
                 format: "Bearer %s"
-  .sbxenv.yaml: |
+  sbxenv.yaml: |
     # A shareable environment: the kits + args a teammate needs, declared once.
     schemaVersion: "1"
     name: acme-dev
-    agent: claude
+    agent: shell
     kits:
       - sbx/shell:1.1.0
       - source: ./acme-api
@@ -176,7 +176,7 @@ sections:
       - id: run-configured
         title: "Create a sandbox with a kit argument"
       - id: cat-sbxenv
-        title: "Capture the kit + args in .sbxenv.yaml"
+        title: "Capture the kit + args in sbxenv.yaml"
 
   - title: "Publish and share your kits"
     contentPath: 05-publish-and-share.md

@@ -7,7 +7,7 @@ web IDE, and the sample project, all running for real in the browser.
 The `sbx` CLI provisions microVMs on the host and can't nest inside the lab
 container, so the course's `sbx` commands are presented copy-only — run them on
 your own machine — while everything else (exploring the project, editing
-`.sbxenv.yaml`, running the sample app) is fully live. Want a zero-install,
+`sbxenv.yaml`, running the sample app) is fully live. Want a zero-install,
 fully simulated walkthrough instead? See the sibling [`../simspace/`](../simspace/)
 edition.
 

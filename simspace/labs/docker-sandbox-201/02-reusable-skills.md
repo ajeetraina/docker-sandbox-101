@@ -54,8 +54,14 @@ Compose it with the Claude agent mixin:
 sbx run sbx/shell:1.1.0 --name acme-skills-demo --kit sbx/claude-mixin:2.1.329 --kit ./acme-skills
 ```
 
-The output shows the skill landing in the agent's skills directory and the
-context indexed into `CLAUDE.md`. Now the agent knows *how* to write a changelog
+Three kits compose here (the `sbx/shell` workload, the Claude mixin, and yours):
+
+```bash
+ls /usr/share/sandbox/kit/
+```
+
+The skill lands in the agent's skills directory (`~/.claude/skills/changelog-entry`)
+and the context is indexed into `~/.claude/CLAUDE.md`. Now the agent knows *how* to write a changelog
 entry **and** that it always should — without you pasting conventions into every
 session.
 

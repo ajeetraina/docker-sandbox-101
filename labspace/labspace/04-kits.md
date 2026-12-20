@@ -24,22 +24,26 @@ have opened the door itself; it can't even see the allowlist.
 
 ## Put real tools in the box with a kit
 
-Instead of hand-installing Python every run, pull a kit that ships it:
+Instead of hand-installing runtimes every run, pull a kit that ships the
+tooling. `sbx/mise` adds [mise](https://mise.jdx.dev), the polyglot version
+manager, so the agent can `mise use python@3.12` (or Node, Go, …) on demand:
 
 ```bash no-run-button
-sbx run claude --kit dockersamples/python-dev:latest
+sbx run claude --name claude-mise --kit sbx/mise
 ```
 
-The kit layers in a pinned Python, pip, pytest, ruff — **and** the network rules
-those tools need (pypi.org, files.pythonhosted.org) come *with* the kit, so you
-don't allow them one by one.
+A kit is layered in when a sandbox is **created**, so `--name` makes a second
+sandbox next to the one from the last lesson (re-using that name fails with
+*"--kit can only be used when creating a new sandbox"*). The kit's install hooks
+run **and** the network rules the tool needs come *with* the kit, so you don't
+allow them one by one.
 
 ## What a kit bundles
 
 | A kit can carry | Example |
 |---|---|
 | **Tools** | Python, Node, the Docker CLI, a database client |
-| **The agent itself** | swap Claude Code for Codex, Copilot, or Gemini |
+| **The agent itself** | swap Claude Code for Codex, Copilot, or OpenCode |
 | **Config** | editor settings, pre-run setup scripts |
 | **Network rules** | the hosts those tools legitimately need |
 

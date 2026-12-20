@@ -5,7 +5,7 @@
 - Explain the Docker Sandbox mental model — **box, door guard, pretend key, kits**
 - Run a real AI coding agent inside a sandbox with the `sbx` CLI
 - Customize a sandbox with a **kit** and a **network rule** — no Dockerfile
-- Capture a whole environment in **`.sbxenv.yaml`** and reproduce it with one command
+- Capture a whole environment in **`sbxenv.yaml`** and reproduce it with one command
 
 > **How this lab works.** This is a *real* environment: the terminal, the editor,
 > and the sample project are all live. Commands that explore the project run right
@@ -56,10 +56,10 @@ cat app.py
 ```
 
 ```bash
-cat .sbxenv.yaml
+cat sbxenv.yaml
 ```
 
-That `.sbxenv.yaml` is where this course is headed: a file that declares the
+That `sbxenv.yaml` is where this course is headed: a file that declares the
 whole sandbox. We'll build up to it.
 
 ----

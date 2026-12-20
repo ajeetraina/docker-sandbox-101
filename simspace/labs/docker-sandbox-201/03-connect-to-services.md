@@ -69,16 +69,35 @@ sbx secret set acme-deploy
 ## 2. Run with the credential kit and call the API
 
 ```bash
-sbx run sbx/shell:1.1.0 --name acme-auth --kit ./acme-api
+sbx run sbx/shell:1.1.0 --name acme-auth --kit ./acme-api --kit-arg team=payments
 ```
 
-> Curious what happens with no secret? Run step 2 **before** step 1 — the call
-> comes back `401`, because nothing is bound to the `acme-deploy` service yet.
+> The workspace copy of `acme-api` also declares a required `team` argument —
+> you'll meet kit arguments in the next lesson — so pass one with `--kit-arg`.
+> Run interactively, `sbx` asks you to approve a **binding** that lets the proxy
+> present `acme-deploy` to `api.acme.example.com`; say yes.
 
-Read the proof in the output: `printenv` shows `proxy-managed` (not the token), a
-`GET` returns `200` (the proxy injected the real key), and a `POST` returns `403`
-(the policy allows `GET`/`HEAD` on `/v1/**` only). Used, never read; and scoped
-to exactly what it should do.
+You're now in a shell inside the box. First, what does the agent actually hold?
+
+```bash
+printenv ACME_API_TOKEN
+```
+
+`proxy-managed` — a placeholder, never the token. Now a read, then a write:
+
+```bash
+curl -sS -o /dev/null -w '%{http_code}\n' https://api.acme.example.com/v1/deployments
+```
+
+```bash
+curl -sS -o /dev/null -w '%{http_code}\n' -X POST https://api.acme.example.com/v1/deployments/x/rollback
+```
+
+The `POST` gets **`403`** from the proxy: the policy allows `GET`/`HEAD` on
+`/v1/**` only. The `GET` is let through — you'll see `502` because
+`api.acme.example.com` is a placeholder with no server behind it; point the kit
+at a real API and the same request succeeds with the injected key. Used, never
+read; and scoped to exactly what it should do.
 
 ----
 

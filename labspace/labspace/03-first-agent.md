@@ -27,10 +27,11 @@ work.
 
 ## 3. Store your agent's credentials
 
-Your key goes in the OS keychain, *outside* any sandbox. `-g` makes it global:
+Your key goes in the OS keychain, *outside* any sandbox. Service secrets are
+global by default (add `--sandbox <name>` to scope one to a single box):
 
 ```bash no-run-button
-sbx secret set -g anthropic
+sbx secret set anthropic
 ```
 
 The proxy injects this key into outbound API calls — **the raw value never enters
@@ -49,8 +50,8 @@ First run pulls the sandbox image (slow, once), boots a microVM, mounts **only**
 the current directory, and drops you into Claude Code running inside. To the
 agent, your project is the entire world.
 
-> Using a different agent? `sbx run codex`, `sbx run copilot`, or `sbx run gemini`
-> work the same way (each needs its own credential — `openai`, `github`, `google`).
+> Using a different agent? `sbx run codex`, `sbx run copilot`, or `sbx run opencode`
+> work the same way (each needs its own credential — e.g. `openai`, `github`).
 
 ## 5. See it running
 

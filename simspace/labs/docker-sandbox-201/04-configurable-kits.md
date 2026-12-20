@@ -1,7 +1,7 @@
 # Make your kits configurable
 
 > ⏱️ ~20 min · Turn a single-use kit into one that serves many projects — then
-> capture the whole setup in `.sbxenv.yaml`.
+> capture the whole setup in `sbxenv.yaml`.
 
 Hardcoding `team: payments` and `staging` into a kit means every team forks it.
 **Kit arguments** fix that: the kit *declares* named values, and the sandbox
@@ -39,22 +39,25 @@ sbx create sbx/shell:1.1.0 --name acme-payments --kit ./acme-api --kit-arg team=
 > creation refuses with the exact message and the fix. Validation happens *before*
 > the box is built, so a bad value never reaches runtime.
 
-The output shows the args validated, `${{ kit.args.* }}` interpolated into the
-network rule and the config file, and `ACME_ENV` set — all from one unchanged
-kit. (Build-phase args use `buildArg:` instead and resolve at image build; secrets
+The output shows the args validated and `ACME_ENV` set: `team` came from your
+flag, `environment` fell back to its `default`, and its `env:` mapping exported
+it into the sandbox — all from one unchanged kit. A descriptor can also
+interpolate `${{ kit.args.<name> }}` into its own fields. (Build-phase args use `buildArg:` instead and resolve at image build; secrets
 never go through args — they're plain text.)
 
-## 2. Capture the kit + args in `.sbxenv.yaml`
+## 2. Capture the kit + args in `sbxenv.yaml`
 
-Typing flags every time is the old "run these ten commands" problem. `.sbxenv.yaml`
+Typing flags every time is the old "run these ten commands" problem. `sbxenv.yaml`
 is the `compose.yaml` for a sandbox: agent, kits, **and the args each kit needs**,
 declared once and checked into the repo.
 
 ```bash
-cat .sbxenv.yaml
+cat sbxenv.yaml
 ```
 
-Note the `kits:` list mixes a published workload with a **local kit source plus
+Note `agent: shell` — the agent name must match the workload kit (`sbx/shell`),
+or `sbx env` refuses with *agent "claude" does not match agent kit name "shell"*.
+The `kits:` list mixes a published workload with a **local kit source plus
 its args** — the exact thing you just passed on the command line, now recorded:
 
 ```yaml no-run-button

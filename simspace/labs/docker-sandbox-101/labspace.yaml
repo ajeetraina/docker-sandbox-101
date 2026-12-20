@@ -19,12 +19,14 @@ terminals:
 
 # Seed the virtual filesystem so `ls`/`cat` have something to show.
 files:
-  .sbxenv.yaml: |
+  sbxenv.yaml: |
     # A sandbox environment definition — the subject of the last hands-on lesson.
     schemaVersion: "1"
+    name: claude-env
     agent: claude
+    workspace: .
     kits:
-      - docker.io/dockersamples/python-dev:latest
+      - docker.io/sbx/mise:latest
     ports:
       - sandbox: 8000
         host: 8000

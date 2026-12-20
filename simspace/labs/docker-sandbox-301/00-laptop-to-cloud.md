@@ -48,7 +48,9 @@ sbx move my-project --to cloud
 ```
 
 Everything in this terminal is **simulated** — click **Run** to try the diagnose
-and move commands:
+and move commands. (`my-project` is the name of a *local* sandbox; `move` asks you
+to confirm, because the host workspace bind mount doesn't travel — only the
+sandbox's own filesystem does.)
 
 ```bash
 sbx diagnose --cloud

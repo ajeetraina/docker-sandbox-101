@@ -27,7 +27,7 @@ sbx secret set openai --cloud
 
 > `launch.sh` does this as `echo "$OPENAI_API_KEY" | sbx --cloud secret set
 > openai` so nothing is typed interactively. Claude uses `anthropic` (with
-> `--oauth` for a subscription); Gemini uses `google`.
+> `--oauth` for a subscription).
 
 ## 2. Bring up the cloud sandbox, detached
 

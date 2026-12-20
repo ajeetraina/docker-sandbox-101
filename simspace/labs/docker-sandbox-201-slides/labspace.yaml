@@ -4,7 +4,7 @@
 # scripted commands learners run in the lab.
 kind: slides
 title: "Docker Sandboxes 201 — Kits (Slides)"
-description: "The workshop deck: author your own kits — tools and runtimes, reusable skills, proxy-managed credentials, configurable args, .sbxenv.yaml, and publishing. Watch the talk, then do the lab."
+description: "The workshop deck: author your own kits — tools and runtimes, reusable skills, proxy-managed credentials, configurable args, sbxenv.yaml, and publishing. Watch the talk, then do the lab."
 
 catalog:
   icon: slideshow

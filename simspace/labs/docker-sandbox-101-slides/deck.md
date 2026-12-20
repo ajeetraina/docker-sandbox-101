@@ -16,7 +16,7 @@ Note: Welcome. By the end of this short deck you'll have one clear picture in yo
 - *Why* an agent needs a boundary a container doesn't give
 - The `sbx` CLI end to end: `install → login → secret set → run`
 - Customizing a box with a **kit** — no Dockerfile
-- Capturing the whole thing in **`.sbxenv.yaml`**
+- Capturing the whole thing in **`sbxenv.yaml`**
 
 Note: Five things. The model, the why, the commands, kits, and the environment file. Everything else is detail.
 
@@ -192,7 +192,7 @@ brew install docker/tap/sbx
 sbx login
 
 # 3. Store the agent's key in your OS keychain, OUTSIDE any box
-sbx secret set -g anthropic
+sbx secret set anthropic
 
 # 4. From your project, create the box and drop into the agent
 sbx run claude
@@ -218,7 +218,7 @@ sbx login
 ```
 
 ```bash terminal-id=demo
-sbx secret set -g anthropic
+sbx secret set anthropic
 ```
 
 ```bash terminal-id=demo
@@ -261,11 +261,11 @@ Note: A bare box has the agent and your project. Real work needs more.
 # You decide to allow one internal host — the agent couldn't open this itself
 sbx policy allow network api.internal.example.com
 
-# Pull in a kit: a pinned Python, pytest, ruff — and the network rules they need
-sbx run claude --kit dockersamples/python-dev:latest
+# Pull in a kit (mise: Python, Node, Go on demand) in a NEW sandbox — kits apply at create
+sbx run claude --name claude-mise --kit sbx/mise
 ```
 
-A kit can carry **tools** (Python, Node, the Docker CLI), **the agent itself** (swap in Codex, Copilot, Gemini), **config**, and **the network rules** those tools need — all addressable as `org/name:tag`, shareable and versionable like an image.
+A kit can carry **tools** (Python, Node, the Docker CLI), **the agent itself** (swap in Codex, Copilot, OpenCode), **config**, and **the network rules** those tools need — all addressable as `org/name:tag`, shareable and versionable like an image.
 
 > ⚠️ Deny beats allow, and `example.com` ≠ `api.example.com`. Be explicit.
 
@@ -281,18 +281,20 @@ layout: section
 
 # 6 · Share the environment
 
-Note: "Works on my machine" is the problem Docker solved for apps. `.sbxenv.yaml` solves it for sandboxes.
+Note: "Works on my machine" is the problem Docker solved for apps. `sbxenv.yaml` solves it for sandboxes.
 
 ---
 
 # Declare it once, reproduce it anywhere
 
 ```yaml no-run-button
-# .sbxenv.yaml — checked into the repo
+# sbxenv.yaml — checked into the repo
 schemaVersion: "1"
+name: claude-env
 agent: claude
+workspace: .          # mount this project
 kits:
-  - docker.io/dockersamples/python-dev:latest
+  - docker.io/sbx/mise:latest
 ports:
   - sandbox: 8000
     host: 8000

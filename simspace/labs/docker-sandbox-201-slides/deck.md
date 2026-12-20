@@ -16,7 +16,7 @@ Note: In 101 you ran an agent in a box and dropped a kit in. 201 is the other si
 - Putting a **runtime** in the box, at the right **phase**
 - Packaging team know-how as **agent skills**
 - Calling a service with a **proxy-managed credential** — token never enters the box
-- **Kit arguments** + **`.sbxenv.yaml`** — one kit, many projects, one shareable file
+- **Kit arguments** + **`sbxenv.yaml`** — one kit, many projects, one shareable file
 - **Publishing**: build, validate, sign
 
 Note: Six ideas. Everything is a capability the descriptor declares and the runtime wires in.
@@ -175,11 +175,12 @@ Note: A required arg with a bad value fails at create time with the exact fix, s
 
 ---
 
-# `.sbxenv.yaml` — the compose.yaml for a sandbox
+# `sbxenv.yaml` — the compose.yaml for a sandbox
 
 ```yaml no-run-button
 schemaVersion: "1"
-agent: claude
+name: acme-dev
+agent: shell          # must match the workload kit
 kits:
   - sbx/shell:1.1.0
   - source: ./acme-api
@@ -205,9 +206,9 @@ Note: This is the artifact a team actually shares. Pin kit tags for reproducibil
 ```bash no-run-button
 docker login
 docker buildx build -f ./acme-api/acme-api.yaml \
-  --platform linux/amd64,linux/arm64 -t moby/acme-api:1.0.0 --push ./acme-api
-kit-tck validate moby/acme-api:1.0.0      # conformance-check the published artifact
-sbx kit sign moby/acme-api:1.0.0          # consumers can require signatures
+  --platform linux/amd64,linux/arm64 -t <you>/acme-api:1.0.0 --push ./acme-api
+kit-tck validate <you>/acme-api:1.0.0      # conformance-check the published artifact
+sbx kit sign <you>/acme-api:1.0.0          # consumers can require signatures
 ```
 
 > Bare versions (`1.0.0`), keep `version:` in sync, never move an exact tag. In

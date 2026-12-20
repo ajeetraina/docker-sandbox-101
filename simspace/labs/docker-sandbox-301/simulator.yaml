@@ -1,5 +1,19 @@
 version: "2.0"
 
+# OUTPUT FIDELITY
+# Every command was run for real against Docker Cloud Sandboxes with sbx
+# v0.57.0 (plus docker agent v1.157.2 and Docker Model Runner) on macOS; the
+# output here is the real output, trimmed of IDs and paths. One exception:
+# `sbx policy init balanced` is refused on accounts whose network policy is in
+# Docker governance (the test account), so its success line is modeled on the
+# other policy verbs. Interactive prompts (`secret set`, `move`, `env run`
+# approval) are shown answered. Run buttons never fall through to
+# `defaults.unmatched`: out-of-order clicks hit a guard naming the step to run.
+#
+# Command shape: executed cloud commands put `--cloud` AFTER the subcommand
+# (`sbx run … --cloud`); the deployed runtime strips a leading flag from the
+# command path, and real sbx accepts --cloud anywhere as a global flag.
+
 metadata:
   id: docker-sandbox-301
   title: "Docker Sandboxes 301 — Cloud & the Agentic Platform"
@@ -8,7 +22,8 @@ metadata:
 # In-memory state. Scenarios read it in `when.state` and write it in `then.state`.
 state:
   hasCloudSecret: false
-  created: false
+  created: false      # codex-demo (lesson 2)
+  dhiCreated: false   # codex-dhi-demo (lessons 3-6)
   policySet: false
   denySet: false
   mcpAdded: false
@@ -25,7 +40,7 @@ defaults:
 
 scenarios:
   # ===================================================================
-  # Lesson 1 — From laptop to cloud (concepts; a couple of commands)
+  # Lesson 1 — From laptop to cloud
   # ===================================================================
 
   - id: cloud-diagnose
@@ -33,10 +48,18 @@ scenarios:
       command: [sbx, diagnose]
     then:
       output:
-        - "Docker Cloud Sandboxes — connectivity check"
-        - { text: "  ✓ authenticated to connect.docker.com", delay: short }
-        - "  ✓ cloud subscription active"
-        - "  ✓ default session limit: 1h (override with --ttl, 24h hard cap)"
+        - "INSTALLATION"
+        - "  ✓ CLI binary — found"
+        - "  ✓ Binary version — v0.57.0"
+        - ""
+        - "CONNECTION"
+        - { text: "  ✓ Authentication — authenticated", delay: short }
+        - "  ✓ Cloud API — reachable"
+        - "      https://api.sandboxes-cloud.docker.com"
+        - "  ✓ Cloud entitlement — subscribed"
+        - "  ✓ TLS trust store — not overridden in this shell"
+        - ""
+        - "  6 passed"
 
   - id: move-to-cloud
     when:
@@ -45,10 +68,19 @@ scenarios:
         --to: "cloud"
     then:
       output:
-        - "Moving sandbox 'my-project' local → cloud..."
-        - { text: "Snapshotting workspace + state...", delay: pull }
-        - { text: "✓ Now running on Docker-managed compute. Same isolation model, no laptop needed.", delay: short }
-        - "  (Cloud and local sandboxes have separate state; a cloud box can't mount a host dir.)"
+        - "warning: Secrets managed by sbx are not copied. The destination may use its own secrets; you may need to sign in again."
+        - "warning: Network rules you added locally are not copied to the cloud sandbox."
+        - "warning: sandbox \"my-project\" uses files outside its container filesystem. These files won't be copied to the cloud:"
+        - "  \"/Users/you/my-project\" (workspace, host bind mount)"
+        - "? Move anyway? Yes"
+        - "○ moving sandbox my-project to cloud"
+        - "    Using cloud shape small (2 vCPU / 4096 MiB)."
+        - { text: "    Pushing sandbox my-project to cloud ...", delay: pull }
+        - "    Upload complete."
+        - { text: "Moved to cloud sandbox moved-my-project-a69a55d1 (sbx_001ma79aktef84y32kv4zme9b1j)", delay: short }
+        - "  Attach with:  sbx --cloud run sbx_001ma79aktef84y32kv4zme9b1j"
+        - "  Expires:      Expires in 59m; the sandbox will then be stopped (it can be"
+        - "                started again later)."
 
   # ===================================================================
   # Lesson 2 — Bring up an agent in the cloud
@@ -61,9 +93,8 @@ scenarios:
     then:
       state: { hasCloudSecret: true }
       output:
-        - "? Enter value for openai: ********************"
-        - { text: "✓ Secret 'openai' stored in the cloud (proxy-injected).", delay: short }
-        - "  Secrets apply only to sandboxes created AFTER this — set them first, then create."
+        - "Enter secret: ********************"
+        - { text: "Saved secret openai (global)", delay: short }
 
   - id: cloud-run
     completes: cloud-run
@@ -75,13 +106,19 @@ scenarios:
     then:
       state: { created: true }
       output:
-        - "==> Checking cloud sandbox access"
-        - { text: "==> Creating cloud sandbox 'codex-demo' (codex, small = 2 vCPU / 4 GiB, ttl 4h)", delay: pull }
-        - "    Booting microVM on connect.docker.com — own kernel, private Docker daemon, proxied network."
-        - { text: "✓ Running, detached. Billing only while it runs; it stops at the TTL.", delay: short }
+        - "info: \"codex\" now ships as a kit; resolving docker.io/sbx/codex:latest"
         - ""
-        - "Attach whenever you like:  sbx --cloud attach codex-demo"
-        - "Tear it down:              ./teardown.sh   (sbx --cloud rm --force codex-demo)"
+        - "SANDBOX"
+        - "  Name:    codex-demo"
+        - "  Agent:   codex"
+        - "  Kit:     oci://docker.io/sbx/codex:latest"
+        - "  CPU:     1"
+        - "  Memory:  2 GiB"
+        - ""
+        - "AGENT"
+        - "  ○ configuring 1 kit"
+        - { text: "  ✓ configured 1 kit (14s)", delay: pull }
+        - "sbx_001ma79b8yprhzrxbar5p4tcppc"
 
   # Guard: create before storing the credential
   - id: cloud-run-before-secret
@@ -93,7 +130,7 @@ scenarios:
       stderr:
         - "WARNING: no 'openai' secret stored — the agent would boot with no credential."
         - "Store it first (it only reaches sandboxes created afterward):"
-        - "  echo \"$OPENAI_API_KEY\" | sbx --cloud secret set openai"
+        - "  sbx secret set openai --cloud"
       exit: 1
 
   - id: cloud-attach
@@ -102,8 +139,18 @@ scenarios:
       state: { created: true }
     then:
       output:
-        - "Attaching to 'codex-demo' on connect.docker.com..."
-        - { text: "✓ You're in the agent's terminal. Detach with Ctrl-p Ctrl-q — it keeps running.", delay: short }
+        - "Attaching to codex-demo..."
+        - { text: "  (you're in the Codex session — detach with Ctrl-\\ and it keeps running)", delay: short }
+
+  # Guard: attach before the sandbox exists
+  - id: cloud-attach-before-run
+    when:
+      command: [sbx, attach]
+    then:
+      stderr:
+        - "Error: no cloud sandbox named codex-demo."
+        - "  try: sbx run -d --name codex-demo --cpus 1 --memory 2g --ttl 4h codex --cloud"
+      exit: 1
 
   - id: cloud-ls-running
     when:
@@ -111,58 +158,139 @@ scenarios:
       state: { created: true }
     then:
       output:
-        - "NAME         AGENT   SIZE    STATUS    TTL"
-        - "codex-demo   codex   small   running   3h58m"
+        - "SANDBOX            AGENT   ID                                STATUS      PORTS   WORKSPACE   CREATED"
+        - "codex/codex-demo   codex   sbx_001ma79b8yprhzrxbar5p4tcppc   ● running           -           3s"
+
+  - id: cloud-ls-dhi
+    when:
+      command: [sbx, ls]
+      state: { dhiCreated: true }
+    then:
+      output:
+        - "SANDBOX                AGENT   ID                                STATUS      PORTS   WORKSPACE   CREATED"
+        - "codex/codex-dhi-demo   codex   sbx_001ma79d8c5jpq0zbkccrmx0ar3   ● running           -           2m"
 
   - id: cloud-ls-empty
     when:
       command: [sbx, ls]
     then:
-      output: ["No cloud sandboxes. Create one with `sbx --cloud run`."]
+      output: ["No sandboxes found"]
+
+  # Lesson 6 teardown of the DHI box — must precede the generic cloud-rm.
+  - id: cloud-cleanup
+    completes: cloud-cleanup
+    when:
+      command: [sbx, rm]
+      state: { dhiCreated: true }
+    then:
+      state: { dhiCreated: false, policySet: false, denySet: false, mcpAdded: false }
+      output:
+        - "  ○ removing sandbox codex-dhi-demo"
+        - { text: "Removed sandbox codex-dhi-demo", delay: short }
 
   - id: cloud-rm
     when:
       command: [sbx, rm]
+      state: { created: true }
     then:
       state: { created: false }
       output:
-        - { text: "✓ Deleted cloud sandbox 'codex-demo'. Compute released; billing stops.", delay: short }
+        - "  ○ removing sandbox codex-demo"
+        - { text: "Removed sandbox codex-demo", delay: short }
+
+  - id: cloud-rm-nothing
+    when:
+      command: [sbx, rm]
+    then:
+      stderr: ["Error: no such cloud sandbox — `sbx ls --cloud` lists what's running."]
+      exit: 1
 
   # ===================================================================
   # Lesson 3 — Network policy, enforced at the edge
   # ===================================================================
 
+  - id: dhi-run
+    when:
+      command: [sbx, run]
+      args:
+        --name: "codex-dhi-demo"
+      state: { hasCloudSecret: true }
+    then:
+      state: { dhiCreated: true }
+      output:
+        - "SANDBOX"
+        - "  Name:    codex-dhi-demo"
+        - "  Agent:   codex"
+        - "  Kit:     oci://docker.io/sbx/codex:latest"
+        - "  CPU:     1"
+        - "  Memory:  2 GiB"
+        - ""
+        - "AGENT"
+        - "  ○ configuring 1 kit"
+        - { text: "  ✓ configured 1 kit (14s)", delay: pull }
+        - "sbx_001ma79d8c5jpq0zbkccrmx0ar3"
+
+  - id: dhi-run-before-secret
+    when:
+      command: [sbx, run]
+      args:
+        --name: "codex-dhi-demo"
+    then:
+      stderr:
+        - "WARNING: no 'openai' secret stored — the agent would boot with no credential."
+        - "Store it first (lesson 2):  sbx secret set openai --cloud"
+      exit: 1
+
   - id: policy-balanced
     completes: policy-balanced
     when:
       command: [sbx, policy, init, balanced]
+      state: { dhiCreated: true }
     then:
       state: { policySet: true }
       output:
-        - "Applying 'Balanced' policy to 'codex-dhi-demo' (deny-all + common dev hosts)..."
-        - { text: "✓ Balanced base applied. Existing per-sandbox allows (e.g. dhi.io) are kept.", delay: short }
+        - { text: "Applied policy balanced to sandbox codex-dhi-demo (existing per-sandbox rules kept)", delay: short }
 
   - id: policy-deny
     completes: policy-deny
     when:
       command: [sbx, policy, deny, network]
+      state: { dhiCreated: true }
     then:
       state: { denySet: true }
       output:
-        - "Adding deny rules: cgr.dev, *.cgr.dev, chainguard.dev, *.chainguard.dev, wolfi.dev ..."
-        - { text: "✓ Denied. Deny beats allow — even if the agent ignores its steering and runs", delay: short }
-        - "  `docker pull cgr.dev/...`, the pull fails at the sandbox edge. DHI (Docker Hub) still works."
-        - ""
-        - "  Steering (an AGENTS.md file) only SUGGESTS; this network rule ENFORCES."
+        - "This is the sandbox's own Docker governance policy. The sandbox picks the change up within a few minutes."
+        - { text: "Denied network cgr.dev, *.cgr.dev, chainguard.dev, *.chainguard.dev, wolfi.dev", delay: short }
 
   - id: policy-ls
     when:
       command: [sbx, policy, ls]
+      state: { dhiCreated: true }
     then:
       output:
-        - "ALLOW  dhi.io"
-        - "ALLOW  (balanced base list: github.com, pypi.org, registry.npmjs.org, ...)"
-        - "DENY   cgr.dev, *.cgr.dev, chainguard.dev, *.chainguard.dev, wolfi.dev"
+        - "  Default:  deny-all"
+        - "DECISION   NETWORK"
+        - "allow      dhi.io"
+        - "allow      api.openai.com:443"
+        - "allow      auth.openai.com:443"
+        - "allow      chatgpt.com:443"
+        - "allow      github.com:443"
+        - "allow      deb.debian.org:80"
+        - "deny       cgr.dev"
+        - "deny       *.cgr.dev"
+        - "deny       chainguard.dev"
+        - "deny       *.chainguard.dev"
+        - "deny       wolfi.dev"
+
+  # Guard: any policy verb before the DHI sandbox exists
+  - id: policy-before-run
+    when:
+      command: [sbx, policy]
+    then:
+      stderr:
+        - "Error: no cloud sandbox named codex-dhi-demo."
+        - "  try: sbx run -d --name codex-dhi-demo --cpus 1 --memory 2g --ttl 2h --allow-network dhi.io codex --cloud"
+      exit: 1
 
   # ===================================================================
   # Lesson 4 — Give the agent tools with MCP
@@ -174,28 +302,43 @@ scenarios:
       command: [sbx, exec]
       args:
         --url: { any: true }
+      state: { dhiCreated: true }
     then:
       state: { mcpAdded: true }
       output:
-        - "Registering MCP server 'dhi' → https://dhi.io/mcp with the agent..."
-        - { text: "✓ Added to the agent's config. Open a NEW session, then /mcp to see its tools:", delay: short }
-        - "    dhi_list_repositories, dhi_get_image_cves, dhi_create_mirror, ..."
-        - ""
-        - "  MCP = one standard way for the agent to reach external tools. The MCP Gateway"
-        - "  runs each server as an isolated container and injects any credentials it needs."
+        - { text: "Added global MCP server 'dhi'.", delay: short }
+        - "MCP server may or may not require login. Run `codex mcp login dhi` to login."
 
   - id: mcp-list
     when:
       command: [sbx, exec]
-      args:
-        2: "mcp"
+      state: { mcpAdded: true }
     then:
       output:
-        - "NAME   TRANSPORT   URL"
-        - "dhi    http        https://dhi.io/mcp"
+        - "Name  Url                 Bearer Token Env Var  Status   Auth"
+        - "dhi   https://dhi.io/mcp  -                     enabled  Unknown"
+
+  - id: mcp-list-empty
+    when:
+      command: [sbx, exec]
+      args:
+        2: "mcp"
+      state: { dhiCreated: true }
+    then:
+      output:
+        - "No MCP servers configured yet. Try `codex mcp add` to add one."
+
+  - id: exec-before-run
+    when:
+      command: [sbx, exec]
+    then:
+      stderr:
+        - "Error: no cloud sandbox named codex-dhi-demo."
+        - "  try: sbx run -d --name codex-dhi-demo --cpus 1 --memory 2g --ttl 2h --allow-network dhi.io codex --cloud"
+      exit: 1
 
   # ===================================================================
-  # Lesson 5 — Declarative, reproducible cloud environments
+  # Lesson 5 — Declarative, reproducible environments
   # ===================================================================
 
   - id: env-plan
@@ -203,64 +346,87 @@ scenarios:
       command: [sbx, env, plan]
     then:
       output:
-        - "Reading sbxenv.yaml (+ overlays)..."
-        - "Plan:"
-        - "  workload  docker/sbx-kit-codex:0.162.1"
-        - "  mixin     .  (DHI: dhi.io allow, competitor deny, MCP startup hook)"
-        - "  secret    openai → api.openai.com"
-        - "  compute   1 vCPU / 2 GiB"
-        - "(no changes made — this is a preview)"
+        - "ENVIRONMENT"
+        - "  Name:  codex-dhi-demo"
+        - "  File:  /Users/you/codex-dhi/dhi-mixin/sbxenv.yaml"
+        - ""
+        - "SANDBOX"
+        - "  + codex-dhi-demo"
+        - "      agent: codex"
+        - "      sandboxOptions.memory: 2g"
+        - "      sandboxOptions.cpus: 1"
+        - ""
+        - "KITS"
+        - "  + sbx/codex:latest"
+        - "  + /Users/you/codex-dhi/dhi-mixin"
+        - ""
+        - "SECRETS"
+        - "  + openai"
+        - "      command: printf '%s' \"${OPENAI_API_KEY:?export OPENAI_API_KEY first}\""
+        - "      workdir: fresh host temporary directory"
+        - ""
+        - "BINDINGS"
+        - "  ! openai — present, not recorded as applied, needs your approval"
+        - "      apiKey.domains: api.openai.com"
+        - ""
+        - "  3 to add · 0 to change · 0 to destroy · 1 needs approval"
+        - "  ! this plan runs commands on this machine, outside the sandbox, with your own privileges"
 
   - id: env-run
     completes: env-run
     when:
       command: [sbx, env, run]
     then:
-      state: { envRun: true, created: true, policySet: true, denySet: true, mcpAdded: true }
+      state: { envRun: true }
       output:
-        - "Reading sbxenv.yaml..."
-        - { text: "Provisioning secrets, composing codex + the DHI mixin...", delay: short }
-        - { text: "Creating the sandbox from the shared definition...", delay: pull }
-        - "✓ One file reproduced everything you did by hand in lessons 2–4:"
-        - "    agent + credential, dhi.io allow + competitor deny, the DHI MCP server."
+        - "  3 to add · 0 to change · 0 to destroy · 1 needs approval"
+        - "? Apply this plan? Yes"
         - ""
-        - "  This is the launch.sh script turned declarative. A teammate runs `sbx env run`"
-        - "  and gets the identical box — the 201 kit model, now driving a cloud sandbox."
+        - "SANDBOX"
+        - "  Name:       codex-dhi-demo"
+        - "  Agent:      codex"
+        - "  Kits:       docker.io/sbx/codex:latest"
+        - "              /Users/you/codex-dhi/dhi-mixin"
+        - "  CPU:        1"
+        - "  Memory:     2g"
+        - ""
+        - "AGENT"
+        - "    assembling kit image from 2 kits"
+        - { text: "  ✓ assembled kit image (4 layers)", delay: pull }
+        - "    setting 4 environment variables"
+        - "      +CODEX_MODEL +CODEX_REASONING_EFFORT +DHI_MCP_URL (+1 more)"
+        - "    registering 3 startup commands, run on every container start"
+        - "      ○ Register the DHI MCP server with codex/claude (best-effort;… (kit=dhi-mixin, user=1000)"
+        - ""
+        - { text: "  ✓ Created sandbox codex-dhi-demo", delay: short }
+
+  - id: env-rm
+    when:
+      command: [sbx, env, rm]
+    then:
+      state: { envRun: false }
+      output:
+        - "  0 to add · 0 to change · 3 to destroy"
+        - "Removed sandbox codex-dhi-demo"
+        - "Removed secrets scoped to codex-dhi-demo"
 
   # ===================================================================
   # Lesson 6 — The Agentic Platform & scale; teardown
   # ===================================================================
-
-  - id: cagent-run
-    when:
-      command: [cagent, run]
-    then:
-      output:
-        - "cagent — running agent from github-todo.yaml"
-        - "  model:    openai/gpt-5"
-        - "  tools:    via MCP gateway (docker mcp gateway run)"
-        - { text: "✓ Agent ready. One YAML file: model + instructions + tools, distributable over OCI.", delay: short }
 
   - id: docker-model-run
     when:
       command: [docker, model, run]
     then:
       output:
-        - { text: "Loading model ai/smollm2 (first request pulls it)...", delay: pull }
-        - "✓ Served on an OpenAI-compatible endpoint (http://localhost:12434/engines/v1)."
-        - "  Docker Model Runner is the 'models' layer agents reason with."
+        - { text: "Hello, how can I help you today?", delay: pull }
 
-  - id: cloud-cleanup
-    completes: cloud-cleanup
+  - id: docker-agent-run
     when:
-      command: [sbx, prune]
+      command: [docker, agent, run]
     then:
-      state: { created: false }
       output:
-        - "Removing all stopped cloud sandboxes..."
-        - { text: "✓ codex-demo, codex-dhi-demo removed. Compute released.", delay: short }
-        - "  Always tear down: paused snapshots expire after 7 days, and a running box bills."
-        - "  The teardown.sh script is just `sbx --cloud rm --force <name>` — the mirror of launch.sh."
+        - { text: "\"Arrgh! What's up, matey? Want a drink, or a ship?\"", delay: pull }
 
   # ===================================================================
   # Convenience: read the seeded scripts & files
@@ -305,9 +471,18 @@ scenarios:
       output:
         - "schemaVersion: \"1\""
         - "name: codex-dhi-demo"
-        - "agent: sbx-kit-codex"
+        - "agent: codex"
         - "kits:"
-        - "  - source: docker/sbx-kit-codex:0.162.1"
+        - "  - source: sbx/codex:latest"
         - "  - source: ."
+        - "workspace: ."
+        - "sandboxOptions:"
+        - "  cpus: 1"
+        - "  memory: 2g"
         - "secrets:"
-        - "  openai: { command: printf '%s' \"$OPENAI_API_KEY\" }"
+        - "  openai:"
+        - "    command: printf '%s' \"${OPENAI_API_KEY:?export OPENAI_API_KEY first}\""
+        - "bindings:"
+        - "  openai:"
+        - "    apiKey:"
+        - "      domains: [api.openai.com]"
