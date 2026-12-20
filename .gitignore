@@ -7,3 +7,6 @@ simspace/labs.json
 
 # Simspace preview build output
 simspace/site/
+
+# Assembled site (home/build-site.sh)
+_site/

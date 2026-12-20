@@ -1,15 +1,14 @@
 name: Deploy labs to GitHub Pages
 
-# Repo-root deploy workflow. GitHub Actions only runs workflows found in the
-# repository root `.github/workflows/`, so the copy shipped under
-# `simspace/.github/` never fires on its own. This file is that workflow,
-# re-pointed at the simspace lab directory from the root.
+# Publishes sandbox.dockerworkshop.com on every push to main:
 #
-# It validates the simspace entries and publishes them to GitHub Pages on every
-# push to main. All the work lives in the reusable workflow in
-# dockersamples/simspace, so this file stays a one-liner.
+#   /        the learning-paths landing page (home/)
+#   /app/    the Simspace app with this repo's labs (simspace/labs)
 #
-# One-time setup: Settings -> Pages -> Source: "GitHub Actions" (already enabled).
+# This used to call dockersamples/simspace's reusable deploy-lab.yml, which puts
+# the app at the site root. The landing page needs the root, so the same steps
+# now run here through home/build-site.sh (also used for a local preview). Old
+# links of the form /#/labs/<id> are redirected to /app/#/labs/<id>.
 #
 # Note: this deploys the SIMSPACE (simulated) course only. The labspace/ track
 # is a different format with its own (container-based) delivery.
@@ -24,14 +23,46 @@ permissions:
   pages: write
   id-token: write
 
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+env:
+  # Pin to a released version for stable labs, e.g. "1". "latest" tracks the
+  # newest runtime -- convenient, but the app can change under you.
+  RUNTIME_TAG: "latest"
+
 jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate labs
+        run: |
+          docker run --rm \
+            -v "${{ github.workspace }}/simspace/labs:/labs:ro" \
+            "dockersamples/simspace-authoring:${RUNTIME_TAG}" \
+            npm run validate-lab -- /labs
+
+  build:
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble site (landing page + app + labs + catalog)
+        env:
+          SITE_TITLE: "Docker Sandboxes Workshop"
+        run: home/build-site.sh "${{ github.workspace }}/_site"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
   deploy:
-    uses: dockersamples/simspace/.github/workflows/deploy-lab.yml@main
-    with:
-      # Path is relative to the repo root (the reusable workflow checks the
-      # caller repo out at root). The simspace lab lives in a subdirectory.
-      labs-dir: simspace/labs
-      # Pin to a released version for stable labs, e.g. "1". "latest" tracks the
-      # newest runtime -- convenient, but the app can change under you.
-      runtime-tag: "latest"
-      title: "Docker Sandboxes 101"
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

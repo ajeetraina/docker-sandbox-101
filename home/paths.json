@@ -1,0 +1,50 @@
+{
+  "paths": [
+    {
+      "id": "docker-sandboxes",
+      "title": "Docker Sandboxes",
+      "tagline": "Run AI coding agents in a box they can't break out of — from your first sandbox on a laptop to a governed fleet in the cloud.",
+      "levels": [
+        {
+          "level": "101",
+          "name": "Foundations",
+          "difficulty": "Beginner",
+          "slides": "docker-sandbox-101-slides",
+          "lab": "docker-sandbox-101",
+          "outcomes": [
+            "The mental model: box, door guard, a key that stays outside",
+            "Run your first AI agent with sbx",
+            "Change what's in the box with kits",
+            "Share one environment with sbxenv.yaml"
+          ]
+        },
+        {
+          "level": "201",
+          "name": "Kits",
+          "difficulty": "Intermediate",
+          "slides": "docker-sandbox-201-slides",
+          "lab": "docker-sandbox-201",
+          "outcomes": [
+            "Package tools and runtimes as your own kit",
+            "Give agents reusable skills",
+            "Call services with proxy-managed credentials",
+            "Make kits configurable, then publish and sign them"
+          ]
+        },
+        {
+          "level": "301",
+          "name": "Cloud & the Agentic Platform",
+          "difficulty": "Advanced",
+          "slides": "docker-sandbox-301-slides",
+          "lab": "docker-sandbox-301",
+          "outcomes": [
+            "Move a sandbox from your laptop to Docker Cloud",
+            "Enforce network policy at the edge",
+            "Wire tools in over MCP",
+            "Run agents on local models with Model Runner and Docker Agent"
+          ]
+        }
+      ]
+    }
+  ]
+}

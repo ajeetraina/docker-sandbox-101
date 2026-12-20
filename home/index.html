@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Docker Sandboxes Workshop — learning paths</title>
+    <meta
+      name="description"
+      content="Hands-on learning paths for Docker Sandboxes. Slides and simulated labs that run in your browser — nothing to install."
+    />
+    <link rel="icon" type="image/svg+xml" href="app/docker.svg" />
+    <script>
+      // Links from before the app moved to /app/ (e.g. /#/labs/<id>) still work.
+      const toApp = () => {
+        if (location.hash.startsWith("#/")) location.replace("app/" + location.hash);
+      };
+      toApp();
+      addEventListener("hashchange", toApp);
+    </script>
+    <link rel="stylesheet" href="home.css" />
+  </head>
+  <body>
+    <header class="hero">
+      <nav class="topbar" aria-label="Site">
+        <a class="brand" href="./">
+          <img src="app/docker.svg" alt="" width="28" height="28" />
+          <span>Docker Sandboxes <span class="brand-dim">Workshop</span></span>
+        </a>
+        <div class="topbar-links">
+          <a href="#paths">Learning paths</a>
+          <a href="app/">All labs</a>
+        </div>
+      </nav>
+
+      <div class="hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">Free · self-paced · runs in your browser</p>
+          <h1>Give your AI agents a box they can't break out of.</h1>
+          <p class="lede">
+            Learn Docker Sandboxes by doing. Watch the slides, then run every
+            command in a simulated terminal, with nothing to install and no keys
+            to paste.
+          </p>
+          <div class="hero-ctas">
+            <a class="btn btn-primary" id="cta-start" href="app/#/labs/docker-sandbox-101">
+              Start with 101
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+            </a>
+            <a class="btn btn-ghost" href="#paths">See the learning paths</a>
+          </div>
+          <ul class="hero-stats" id="hero-stats" aria-label="At a glance"></ul>
+        </div>
+
+        <div class="term" aria-label="Example: an agent pushing on the sandbox walls">
+          <div class="term-bar">
+            <span></span><span></span><span></span>
+            <p>claude-docker-sandbox-101</p>
+          </div>
+          <pre class="term-body" id="term" aria-live="off"></pre>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="how" aria-labelledby="how-title">
+        <h2 id="how-title" class="section-title">How each level works</h2>
+        <ol class="how-grid">
+          <li>
+            <span class="how-num">1</span>
+            <h3>Watch the deck</h3>
+            <p>A short talk that builds the mental model, with live demo terminals in the slides.</p>
+          </li>
+          <li>
+            <span class="how-num">2</span>
+            <h3>Do the lab</h3>
+            <p>Click Run on each step. The output is captured from the real <code>sbx</code> CLI.</p>
+          </li>
+          <li>
+            <span class="how-num">3</span>
+            <h3>Track your progress</h3>
+            <p>Milestones tick off as you go and are saved in your browser, so you can pick up where you left off.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section id="paths" class="paths" aria-labelledby="paths-title">
+        <h2 id="paths-title" class="section-title">Learning paths</h2>
+        <div id="paths-root">
+          <p class="loading">Loading learning paths…</p>
+        </div>
+        <div class="soon">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          <div>
+            <h3>More learning paths are on the way</h3>
+            <p>New paths will show up here as they're published, with the same slides-then-lab format.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>
+        Labs are simulated: every command runs in your browser, and nothing
+        touches your machine or your accounts.
+      </p>
+      <a href="app/">Browse every lab and deck →</a>
+    </footer>
+
+    <script src="home.js" type="module"></script>
+  </body>
+</html>
