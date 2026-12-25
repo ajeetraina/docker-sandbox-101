@@ -63,6 +63,24 @@ sbx ls
 
 One sandbox, one agent, one workspace. That's your first agent, boxed.
 
+## 6. Give the agent a task
+
+Ask it to make a small web page. On a real machine you type this in the Claude Code
+window. Here, one command does the same:
+
+```bash
+sbx exec claude-docker-sandbox-101 claude -p "Make a simple web page called hello.html"
+```
+
+The project folder is shared, so the page is on your machine too:
+
+```bash
+cat hello.html
+```
+
+The agent wrote the page, but it can't look at it, because there is no browser in the
+sandbox. The next lesson fixes that. You use this page again in 201 and 301.
+
 ## Push on the walls
 
 Try to break out. On a real machine, open a shell in the box with

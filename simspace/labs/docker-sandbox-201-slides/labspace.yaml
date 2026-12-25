@@ -1,10 +1,8 @@
-# The "Docker Sandboxes 201 — Kits" workshop deck — the same arc as the hands-on
-# lab, presented as slides. Markdown slides split on lines of exactly `---`. The
-# sibling lab's simulator is wired in so the live-demo slide runs the exact
-# scripted commands learners run in the lab.
+# The 201 part of the workshop deck on its own. The slides live in
+# ../docker-sandbox-101-slides/201.md, so there is only one copy to edit.
 kind: slides
 title: "Docker Sandboxes 201 — Kits (Slides)"
-description: "The workshop deck: author your own kits — tools and runtimes, reusable skills, proxy-managed credentials, configurable args, sbxenv.yaml, and publishing. Watch the talk, then do the lab."
+description: "Give the agent a browser with a Playwright kit, and read every line of the YAML: values, network rules, setup, a token the agent never sees, a skill, and sbxenv.yaml."
 
 catalog:
   icon: slideshow
@@ -12,7 +10,7 @@ catalog:
   tags: ["sandboxes", "kits", "authoring", "slides", "201"]
   estimatedMinutes: 25
 
-version: "1.0.0"
+version: "2.0.0"
 
 theme: dark
 
@@ -20,9 +18,7 @@ brand:
   eyebrow: "Docker Sandboxes 201"
   source: "DOCKER · SBX · KITS"
 
-# Reuse the SIBLING LAB's simulator so the live-demo slide runs the exact scripted
-# commands learners run in the lab.
-simulator: ../docker-sandbox-201/simulator.yaml
+simulator: ../docker-sandbox-101-slides/simulator.yaml
 
 terminals:
   - id: demo
@@ -31,4 +27,4 @@ terminals:
 
 slides:
   - title: Talk
-    contentPath: deck.md
+    contentPath: ../docker-sandbox-101-slides/201.md

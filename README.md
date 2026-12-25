@@ -13,8 +13,8 @@ agents safely. The portal organizes them into a **101 → 201 → 301** ladder:
   your first agent, kits, and sharing an environment. *(From Docker's
   [Get started with Docker Sandboxes](https://docs.docker.com/learn/content/what-is-a-sandbox/?path=get-started-with-docker-sandboxes).)*
 - **[201 — Kits](simspace/labs/docker-sandbox-201/)** — author your own kits:
-  tools and runtimes, reusable skills, service credentials, configurability,
-  `.sbxenv.yaml`, and publishing. *(From Docker's
+  one Playwright kit, read line by line, from values and network rules to
+  `sbxenv.yaml` and publishing. *(From Docker's
   [Build and customize Docker Sandbox environments](https://docs.docker.com/learn/paths/build-and-customize-docker-sandbox-environments/).)*
 - **[301 — Cloud & the Agentic Platform](simspace/labs/docker-sandbox-301/)** —
   running sandboxes in the cloud and where they fit in Docker's agentic platform.
@@ -27,12 +27,19 @@ Each level ships in **two formats**:
 | **[Labspace](labspace/)** | A real environment — live terminal, web IDE, real sample project. `sbx` commands are copy-only (they provision host microVMs). | Running commands for real; following along on your own machine |
 
 > **101 ships in both formats; 201 and 301 ship as Simspace** (simulated) labs +
-> slide decks, matching the live portal. Labspace (real-environment) editions of
-> 201/301 are a follow-up.
+> slide decks, matching the live portal. The real-terminal editions are
+> [101](https://github.com/ajeetraina/labspace-docker-sandboxes-101),
+> [201](https://github.com/ajeetraina/labspace-docker-sandboxes-201) and
+> [301](https://github.com/ajeetraina/labspace-docker-sandboxes-301).
 
 ---
 
 ## 📚 The curriculum
+
+**One example runs through all three:** in 101 an agent makes a small web page, in 201 it
+gets a browser from a Playwright kit, and in 301 it tests pages in the cloud. The workshop
+deck, [docker-sandbox-101-slides](simspace/labs/docker-sandbox-101-slides/), covers all
+three parts in one deck.
 
 ### 🟢 101 — Foundations  ·  *built, both formats*
 
@@ -59,12 +66,16 @@ path.
 
 | # | Lesson | Covers |
 |---|---|---|
-| 1 | Build your first kit | Kit descriptor + the build/run/iterate loop |
-| 2 | Add tools and runtimes | Putting a language, CLI, and dependencies in the box |
-| 3 | Give agents reusable skills | Packaging team knowledge as agent skills |
-| 4 | Connect to services safely | Authenticated services without exposing credentials |
-| 5 | Make kits configurable | Parameters so one kit serves many projects |
-| 6 | Publish & share | Pushing kits + `.sbxenv.yaml` so a team reproduces the box |
+| 1 | Use your first kit | Give the agent a browser with `sbx/playwright` |
+| 2 | Read and build a Playwright kit | The first lines, values, and the build |
+| 3 | Create a sandbox with your values | Kit args, and screenshots |
+| 4 | Network rules and setup | What the kit opens, and when |
+| 5 | Send a report, keep the token safe | A credential the agent never sees |
+| 6 | Teach the agent | A skill and context |
+| 7 | sbxenv.yaml | The kit and its values in one file |
+| 8 | Publish and share | Push, check and sign |
+| 9 | The v3 kit file on one page | Every field, and an exercise |
+| 10 | Clean up | |
 
 → **[simspace/labs/docker-sandbox-201/](simspace/labs/docker-sandbox-201/)**
 
@@ -72,12 +83,10 @@ path.
 
 For teams taking sandboxes beyond the laptop.
 
-- **Cloud Sandboxing** — running sandboxes in the cloud, driven by the bring-up /
-  teardown workflow from
-  [docker-cloud-sandboxes-demo](https://github.com/ajeetraina/docker-cloud-sandboxes-demo)
-- The **Docker Agentic Platform** — how sandboxes sit alongside cagent, the MCP
-  Toolkit/Gateway, and Model Runner
-- **Scaling & orchestration** — many sandboxes, lifecycle, and teardown
+- Move the Playwright sandbox to the cloud, take screenshots there and copy them back
+- Block sites with **deny** rules, and see what changes in the cloud
+- Join Claude Code and the Playwright kit into one **kit set**, and run it from one file
+- The **Docker Agentic Platform**, and cleaning up
 
 → **[simspace/labs/docker-sandbox-301/](simspace/labs/docker-sandbox-301/)**
 
@@ -121,11 +130,11 @@ sandbox.
 ## 🗺️ Layout
 
 ```
-docker-sandbox-101/
+docker-sandbox-workshop/
 ├── README.md                            # you are here — the 101/201/301 roadmap
 ├── simspace/                            # simulated (Simspace) — the live portal
 │   └── labs/
-│       ├── docker-sandbox-101/          # 101 lab  (+ -slides deck)
+│       ├── docker-sandbox-101/          # 101 lab  (+ the full workshop deck)
 │       ├── docker-sandbox-201/          # 201 lab  (+ -slides deck)
 │       └── docker-sandbox-301/          # 301 lab  (+ -slides deck)
 └── labspace/                            # 101, real environment (Labspace)

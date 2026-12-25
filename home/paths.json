@@ -25,10 +25,10 @@
           "slides": "docker-sandbox-201-slides",
           "lab": "docker-sandbox-201",
           "outcomes": [
-            "Package tools and runtimes as your own kit",
-            "Give agents reusable skills",
+            "Give the agent a browser with a Playwright kit",
+            "Read every line of the kit's YAML",
             "Call services with proxy-managed credentials",
-            "Make kits configurable, then publish and sign them"
+            "Set values with args, then publish and sign the kit"
           ]
         },
         {
@@ -39,8 +39,8 @@
           "lab": "docker-sandbox-301",
           "outcomes": [
             "Move a sandbox from your laptop to Docker Cloud",
-            "Enforce network policy at the edge",
-            "Wire tools in over MCP",
+            "Block sites with deny rules",
+            "Join your kits into one for the whole team",
             "Run agents on local models with Model Runner and Docker Agent"
           ]
         }

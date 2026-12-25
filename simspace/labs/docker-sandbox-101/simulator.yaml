@@ -3,6 +3,8 @@ version: "2.0"
 # OUTPUT FIDELITY
 # Every command below was run for real with sbx v0.57.0 on macOS; the output is
 # the real tool output, trimmed of image digests, download progress, and paths.
+# Exceptions: the Playwright kit, `claude -p` and screenshot output is modeled, not
+# captured yet.
 # `sbx login` and `sbx secret set` are interactive, so theirs is matched to the
 # real prompts. Run buttons never fall through to `defaults.unmatched`: each
 # out-of-order click has a guard that says which step to run first.
@@ -21,6 +23,7 @@ state:
   kitRunning: false
   envRunning: false
   allowedHost: false
+  page: false
 
 settings:
   pace:
@@ -111,22 +114,21 @@ scenarios:
       state: { kitRunning: true }
       output:
         - "SANDBOX"
-        - "  Name:       claude-mise"
+        - "  Name:       claude-playwright"
         - "  Agent:      claude"
         - "  Kits:       docker.io/sbx/claude@sha256:95eb7138d386…"
-        - "              sbx/mise"
+        - "              sbx/playwright"
         - "  Workspace:  /Users/you/docker-sandbox-101 (rw)"
         - ""
         - "AGENT"
         - "    assembling kit image from 2 kits"
         - "    loading kit image docker.io/sbx/claude@sha256:95eb7138d386…"
-        - "    loading kit image docker.io/sbx/mise:2026.12.9-1"
+        - "    loading kit image docker.io/sbx/playwright:latest"
         - { text: "  ✓ assembled kit image (4 layers)", delay: pull }
-        - "    running 7 install commands"
-        - "      ✓ Hook `mise activate bash` into ~/.bashrc for interactive sh… (kit=mise, user=1000, 15ms)"
-        - "      ✓ Activate mise shims in the workload's non-interactive shells (kit=mise, user=0, 8ms)"
+        - "    running install commands"
+        - "      ✓ Install Chromium and what it needs (kit=playwright, user=0)"
         - ""
-        - { text: "  ✓ Created sandbox claude-mise", delay: short }
+        - { text: "  ✓ Created sandbox claude-playwright", delay: short }
 
   - id: run-agent
     completes: run-agent
@@ -268,6 +270,66 @@ scenarios:
       stderr: ["That check is meant to run INSIDE the sandbox. Run `sbx run claude` first, then try again."]
       exit: 1
 
+  # ---- One example: the agent makes hello.html, Playwright takes a picture ----
+  # Not captured: modeled output for `claude -p` and the screenshot.
+
+  - id: make-page
+    completes: make-page
+    when:
+      command: [sbx, exec, claude-docker-sandbox-101, claude]
+      state: { running: true }
+    then:
+      state: { page: true }
+      files:
+        - create: "hello.html"
+          content: |
+            <!doctype html>
+            <html lang="en">
+              <head>
+                <meta charset="utf-8">
+                <title>Hello from a sandbox</title>
+                <style>
+                  body { font: 28px sans-serif; background: #000849; color: #fff; padding: 60px; }
+                </style>
+              </head>
+              <body>
+                <h1>Hello from a sandbox</h1>
+                <p>A browser inside the sandbox opened this page.</p>
+              </body>
+            </html>
+      output:
+        - { text: "I made hello.html, with a heading and a short text.", delay: pull }
+
+  - id: first-shot
+    completes: first-shot
+    when:
+      command: [sbx, exec, claude-playwright, bash]
+      state: { kitRunning: true, page: true }
+    then:
+      files:
+        - create: "hello.png"
+          content: "(simulated picture)"
+      output:
+        - "Navigating to file:///Users/you/docker-sandbox-101/hello.html"
+        - { text: "Capturing screenshot into hello.png", delay: short }
+
+  - id: exec-too-early
+    when:
+      command: [sbx, exec]
+    then:
+      stderr: ["That step needs an earlier one. Run `sbx run claude`, make hello.html, then add the Playwright kit."]
+      exit: 1
+
+  - id: cat-page-early
+    when:
+      command: [cat]
+      args:
+        0: "hello.html"
+      state: { page: false }
+    then:
+      stderr: ["cat: hello.html: No such file or directory. Ask the agent to make it first."]
+      exit: 1
+
   # ---- Lesson 3: Customize your sandbox with kits ----
 
   - id: allow-network
@@ -296,7 +358,7 @@ scenarios:
         - "agent: claude"
         - "workspace: ."
         - "kits:"
-        - "  - docker.io/sbx/mise:latest"
+        - "  - docker.io/sbx/playwright:latest"
         - "ports:"
         - "  - sandbox: 8000"
         - "    host: 8000"
@@ -316,7 +378,7 @@ scenarios:
         - "  + claude-env"
         - "      agent: claude"
         - "KITS"
-        - "  + docker.io/sbx/mise:latest"
+        - "  + docker.io/sbx/playwright:latest"
         - "PORTS"
         - "  + 8000/tcp4"
         - "      host: 8000"
@@ -327,7 +389,7 @@ scenarios:
         - "SANDBOX"
         - "  Name:       claude-env"
         - "  Kits:       docker.io/sbx/claude@sha256:95eb7138d386…"
-        - "              docker.io/sbx/mise:latest"
+        - "              docker.io/sbx/playwright:latest"
         - "  Workspace:  /Users/you/docker-sandbox-101 (rw)"
         - "              /Users/you/docker-sandbox-101/sbxenv.yaml (ro)"
         - { text: "  ✓ assembled kit image (4 layers)", delay: pull }
@@ -335,12 +397,6 @@ scenarios:
         - "      ports 127.0.0.1:8000->8000/tcp4"
 
   # ---- Convenience: let learners poke around the filesystem ----
-
-  - id: ls-files
-    when:
-      command: [ls]
-    then:
-      output: ["app.py  sbxenv.yaml"]
 
   - id: cat-app
     when:

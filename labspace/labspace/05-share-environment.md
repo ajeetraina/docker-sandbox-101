@@ -18,14 +18,14 @@ name: claude-env
 agent: claude
 workspace: .
 kits:
-  - docker.io/sbx/mise:latest
+  - docker.io/sbx/playwright:latest
 ports:
   - sandbox: 8000
     host: 8000
 ```
 
 Everything you did by hand in the last two lessons — choosing the agent,
-mounting the project (`workspace: .`), adding the mise kit — is now **declared**,
+mounting the project (`workspace: .`), adding the Playwright kit — is now **declared**,
 not typed. `name:` gives the environment its own sandbox. Checked into the repo, it's the
 single source of truth for "the sandbox this project expects."
 
@@ -56,7 +56,7 @@ a **byte-for-byte equivalent** sandbox.
 It's the same leap as going from "run these ten commands" to a `compose.yaml`: the
 environment becomes a reviewable, versioned artifact that travels with the code.
 
-> 💡 Pin kits to a released tag (e.g. `sbx/mise:2026.12.9-1`) when a project needs a
+> 💡 Pin kits to a released tag when a project needs a
 > fixed target. `:latest` re-resolves every run — great for staying current, risky
 > for reproducibility.
 

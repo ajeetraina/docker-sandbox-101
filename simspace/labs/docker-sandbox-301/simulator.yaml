@@ -1,488 +1,926 @@
-version: "2.0"
-
 # OUTPUT FIDELITY
-# Every command was run for real against Docker Cloud Sandboxes with sbx
-# v0.57.0 (plus docker agent v1.157.2 and Docker Model Runner) on macOS; the
-# output here is the real output, trimmed of IDs and paths. One exception:
-# `sbx policy init balanced` is refused on accounts whose network policy is in
-# Docker governance (the test account), so its success line is modeled on the
-# other policy verbs. Interactive prompts (`secret set`, `move`, `env run`
-# approval) are shown answered. Run buttons never fall through to
-# `defaults.unmatched`: out-of-order clicks hit a guard naming the step to run.
+# The Playwright kit in this lab has not been run with sbx yet. Command output is
+# modeled on real sbx v0.57.0, buildx and kit-tck output from the earlier version
+# of this lab. Replace it with captured output after a real run.
 #
-# Command shape: executed cloud commands put `--cloud` AFTER the subcommand
-# (`sbx run … --cloud`); the deployed runtime strips a leading flag from the
-# command path, and real sbx accepts --cloud anywhere as a global flag.
+# The lessons match the real labspace, ajeetraina/labspace-docker-sandboxes-301.
+# `when` uses the exact command from each Run button. Out-of-order clicks hit a
+# guard that names the step to run.
+
+version: '2.0'
 
 metadata:
   id: docker-sandbox-301
-  title: "Docker Sandboxes 301 — Cloud & the Agentic Platform"
-  summary: "A simulated walkthrough of Docker Cloud Sandboxes — bring up an agent, enforce policy at the edge, wire in MCP tools, reproduce from a file, and tear it all down."
+  title: Docker Sandboxes 301 — Cloud & the Agentic Platform
+  summary: 'A simulated walkthrough of the Playwright sandbox in the cloud: move it, take screenshots, block sites, share one kit, and run it from one file.'
 
-# In-memory state. Scenarios read it in `when.state` and write it in `then.state`.
 state:
-  hasCloudSecret: false
-  created: false      # codex-demo (lesson 2)
-  dhiCreated: false   # codex-dhi-demo (lessons 3-6)
-  policySet: false
-  denySet: false
-  mcpAdded: false
-  envRun: false
+  local: false
+  moved: false
+  key: false
+  demo: false
+  copied: false
+  shot: false
+  allowed: false
+  denied: false
+  hub: false
+  kit: false
+  set: false
+  cloud: false
+  page: false
 
 settings:
   pace:
-    pull: 900   # simulated cloud provisioning
+    pull: 900
 
 defaults:
   unmatched:
-    stderr: ["Error: that command isn't part of this lab yet. Use the Run buttons in the instructions."]
+    stderr:
+    - 'Error: that command isn''t part of this lab yet. Use the Run buttons in the instructions.'
     exit: 1
 
 scenarios:
-  # ===================================================================
-  # Lesson 1 — From laptop to cloud
-  # ===================================================================
 
-  - id: cloud-diagnose
-    when:
-      command: [sbx, diagnose]
-    then:
-      output:
-        - "INSTALLATION"
-        - "  ✓ CLI binary — found"
-        - "  ✓ Binary version — v0.57.0"
-        - ""
-        - "CONNECTION"
-        - { text: "  ✓ Authentication — authenticated", delay: short }
-        - "  ✓ Cloud API — reachable"
-        - "      https://api.sandboxes-cloud.docker.com"
-        - "  ✓ Cloud entitlement — subscribed"
-        - "  ✓ TLS trust store — not overridden in this shell"
-        - ""
-        - "  6 passed"
+- id: diagnose
+  when:
+    command:
+    - sbx
+    - diagnose
+    args:
+      --cloud: true
+  then:
+    output:
+    - CONNECTION
+    - text: '  ✓ Authentication — authenticated'
+      delay: short
+    - '  ✓ Cloud API — reachable'
+    - '  ✓ Cloud entitlement — subscribed'
 
-  - id: move-to-cloud
-    when:
-      command: [sbx, move]
-      args:
-        --to: "cloud"
-    then:
-      output:
-        - "warning: Secrets managed by sbx are not copied. The destination may use its own secrets; you may need to sign in again."
-        - "warning: Network rules you added locally are not copied to the cloud sandbox."
-        - "warning: sandbox \"my-project\" uses files outside its container filesystem. These files won't be copied to the cloud:"
-        - "  \"/Users/you/my-project\" (workspace, host bind mount)"
-        - "? Move anyway? Yes"
-        - "○ moving sandbox my-project to cloud"
-        - "    Using cloud shape small (2 vCPU / 4096 MiB)."
-        - { text: "    Pushing sandbox my-project to cloud ...", delay: pull }
-        - "    Upload complete."
-        - { text: "Moved to cloud sandbox moved-my-project-a69a55d1 (sbx_001ma79aktef84y32kv4zme9b1j)", delay: short }
-        - "  Attach with:  sbx --cloud run sbx_001ma79aktef84y32kv4zme9b1j"
-        - "  Expires:      Expires in 59m; the sandbox will then be stopped (it can be"
-        - "                started again later)."
+- id: create-local
+  when:
+    command:
+    - sbx
+    - create
+    - claude
+    - .
+    args:
+      --name: web-test
+      --kit: sbx/playwright
+  then:
+    state:
+      local: true
+    output:
+    - SANDBOX
+    - '  Name:       web-test'
+    - '  Agent:      claude'
+    - '  Kits:       docker.io/sbx/claude@sha256:95eb7138d386…'
+    - '              sbx/playwright'
+    - '  Workspace:  /Users/you/project (rw)'
+    - ''
+    - text: '  ✓ assembled kit image'
+      delay: pull
+    - text: '  ✓ Created sandbox web-test'
+      delay: short
 
-  # ===================================================================
-  # Lesson 2 — Bring up an agent in the cloud
-  # ===================================================================
+- id: move-cloud
+  completes: move-cloud
+  when:
+    command:
+    - sbx
+    - move
+    - web-test
+    args:
+      --to: cloud
+      --name: web-test-cloud
+      --ttl: 30m
+      -f: true
+    state:
+      local: true
+  then:
+    state:
+      moved: true
+    output:
+    - 'warning: Secrets managed by sbx are not copied. The destination may use its own secrets; you may need to sign in again.'
+    - 'warning: Network rules you added locally are not copied to the cloud sandbox.'
+    - 'warning: sandbox "web-test" uses files outside its container filesystem. These files won''t be copied to the cloud:'
+    - '  "/Users/you/project" (workspace, host bind mount)'
+    - ○ moving sandbox web-test to cloud
+    - text: '    Using cloud shape small (2 vCPU / 4096 MiB).'
+      delay: pull
+    - Moved to cloud sandbox web-test-cloud
+    - '  Expires:      Expires in 29m; the sandbox will then be stopped (it can be'
+    - '                started again later).'
 
-  - id: cloud-secret
-    completes: cloud-secret
-    when:
-      command: [sbx, secret, set]
-    then:
-      state: { hasCloudSecret: true }
-      output:
-        - "Enter secret: ********************"
-        - { text: "Saved secret openai (global)", delay: short }
+- id: move-first
+  when:
+    command:
+    - sbx
+    - move
+  then:
+    stderr:
+    - 'Error: no sandbox named web-test. Run the `sbx create` step first.'
+    exit: 1
 
-  - id: cloud-run
-    completes: cloud-run
-    when:
-      command: [sbx, run]
-      args:
-        --name: "codex-demo"
-      state: { hasCloudSecret: true }
-    then:
-      state: { created: true }
-      output:
-        - "info: \"codex\" now ships as a kit; resolving docker.io/sbx/codex:latest"
-        - ""
-        - "SANDBOX"
-        - "  Name:    codex-demo"
-        - "  Agent:   codex"
-        - "  Kit:     oci://docker.io/sbx/codex:latest"
-        - "  CPU:     1"
-        - "  Memory:  2 GiB"
-        - ""
-        - "AGENT"
-        - "  ○ configuring 1 kit"
-        - { text: "  ✓ configured 1 kit (14s)", delay: pull }
-        - "sbx_001ma79b8yprhzrxbar5p4tcppc"
+- id: moved-version
+  when:
+    command:
+    - sbx
+    - web-test-cloud
+    - playwright
+    args:
+      --cloud: exec
+      --version: true
+    state:
+      moved: true
+  then:
+    output:
+    - Version 1.61.1
 
-  # Guard: create before storing the credential
-  - id: cloud-run-before-secret
-    when:
-      command: [sbx, run]
-      args:
-        --name: "codex-demo"
-    then:
-      stderr:
-        - "WARNING: no 'openai' secret stored — the agent would boot with no credential."
-        - "Store it first (it only reaches sandboxes created afterward):"
-        - "  sbx secret set openai --cloud"
-      exit: 1
+- id: moved-needed
+  when:
+    command:
+    - sbx
+    - web-test-cloud
+  then:
+    stderr:
+    - 'Error: no cloud sandbox named web-test-cloud. Run the `sbx move` step first.'
+    exit: 1
 
-  - id: cloud-attach
-    when:
-      command: [sbx, attach]
-      state: { created: true }
-    then:
-      output:
-        - "Attaching to codex-demo..."
-        - { text: "  (you're in the Codex session — detach with Ctrl-\\ and it keeps running)", delay: short }
+- id: rm-all
+  when:
+    command:
+    - sbx
+    - rm
+    - web-demo
+    - web-cloud
+    args:
+      --force: web-test-cloud
+      --cloud: true
+  then:
+    stderr:
+    - 'Error: no such cloud sandboxes. Nothing is left to remove.'
+    exit: 1
 
-  # Guard: attach before the sandbox exists
-  - id: cloud-attach-before-run
-    when:
-      command: [sbx, attach]
-    then:
-      stderr:
-        - "Error: no cloud sandbox named codex-demo."
-        - "  try: sbx run -d --name codex-demo --cpus 1 --memory 2g --ttl 4h codex --cloud"
-      exit: 1
+- id: rm-moved
+  when:
+    command:
+    - sbx
+    - rm
+    args:
+      --force: web-test-cloud
+      --cloud: true
+  then:
+    state:
+      moved: false
+    output:
+    - '  ○ removing sandbox web-test-cloud'
+    - Removed sandbox web-test-cloud
 
-  - id: cloud-ls-running
-    when:
-      command: [sbx, ls]
-      state: { created: true }
-    then:
-      output:
-        - "SANDBOX            AGENT   ID                                STATUS      PORTS   WORKSPACE   CREATED"
-        - "codex/codex-demo   codex   sbx_001ma79b8yprhzrxbar5p4tcppc   ● running           -           3s"
+- id: rm-local
+  when:
+    command:
+    - sbx
+    - rm
+    args:
+      --force: web-test
+  then:
+    state:
+      local: false
+    output:
+    - Removed sandbox web-test
 
-  - id: cloud-ls-dhi
-    when:
-      command: [sbx, ls]
-      state: { dhiCreated: true }
-    then:
-      output:
-        - "SANDBOX                AGENT   ID                                STATUS      PORTS   WORKSPACE   CREATED"
-        - "codex/codex-dhi-demo   codex   sbx_001ma79d8c5jpq0zbkccrmx0ar3   ● running           -           2m"
+- id: secret-ls-key
+  when:
+    command:
+    - sbx
+    - secret
+    - ls
+    args:
+      --cloud: true
+    state:
+      key: true
+  then:
+    output:
+    - SCOPE      SERVICE     TYPE    SECRET
+    - (global)   anthropic   token   ***
 
-  - id: cloud-ls-empty
-    when:
-      command: [sbx, ls]
-    then:
-      output: ["No sandboxes found"]
+- id: secret-ls
+  when:
+    command:
+    - sbx
+    - secret
+    - ls
+    args:
+      --cloud: true
+  then:
+    output:
+    - SCOPE      SERVICE     TYPE    SECRET
+    - (no secrets stored in the cloud)
 
-  # Lesson 6 teardown of the DHI box — must precede the generic cloud-rm.
-  - id: cloud-cleanup
-    completes: cloud-cleanup
-    when:
-      command: [sbx, rm]
-      state: { dhiCreated: true }
-    then:
-      state: { dhiCreated: false, policySet: false, denySet: false, mcpAdded: false }
-      output:
-        - "  ○ removing sandbox codex-dhi-demo"
-        - { text: "Removed sandbox codex-dhi-demo", delay: short }
+- id: cloud-secret
+  completes: cloud-secret
+  when:
+    command:
+    - sbx
+    - secret
+    - set
+    - anthropic
+    args:
+      --cloud: true
+  then:
+    state:
+      key: true
+    output:
+    - 'Enter secret: ********************'
+    - text: Saved secret anthropic (global)
+      delay: short
 
-  - id: cloud-rm
-    when:
-      command: [sbx, rm]
-      state: { created: true }
-    then:
-      state: { created: false }
-      output:
-        - "  ○ removing sandbox codex-demo"
-        - { text: "Removed sandbox codex-demo", delay: short }
+- id: cloud-run
+  completes: cloud-run
+  when:
+    command:
+    - sbx
+    args:
+      --cloud: run
+      -d: claude
+      --name: web-demo
+      --ttl: 4h
+      --kit: sbx/playwright
+    state:
+      key: true
+  then:
+    state:
+      demo: true
+    output:
+    - SANDBOX
+    - '  Name:    web-demo'
+    - '  Agent:   claude'
+    - '  Kits:    oci://docker.io/sbx/claude:latest'
+    - '           oci://docker.io/sbx/playwright:latest'
+    - '  CPU:     2'
+    - '  Memory:  4 GiB'
+    - ''
+    - AGENT
+    - '  ○ configuring kits'
+    - text: '  ✓ configured kits'
+      delay: pull
 
-  - id: cloud-rm-nothing
-    when:
-      command: [sbx, rm]
-    then:
-      stderr: ["Error: no such cloud sandbox — `sbx ls --cloud` lists what's running."]
-      exit: 1
+- id: cloud-run-no-key
+  when:
+    command:
+    - sbx
+    args:
+      --cloud: run
+      -d: claude
+      --name: web-demo
+      --ttl: 4h
+      --kit: sbx/playwright
+  then:
+    stderr:
+    - '(In this lab, store the key first: sbx secret set anthropic --cloud. A cloud sandbox gets its secrets when it is created.)'
+    exit: 1
 
-  # ===================================================================
-  # Lesson 3 — Network policy, enforced at the edge
-  # ===================================================================
+- id: demo-version
+  when:
+    command:
+    - sbx
+    - web-demo
+    - playwright
+    args:
+      --cloud: exec
+      --version: true
+    state:
+      demo: true
+  then:
+    output:
+    - Version 1.61.1
 
-  - id: dhi-run
-    when:
-      command: [sbx, run]
-      args:
-        --name: "codex-dhi-demo"
-      state: { hasCloudSecret: true }
-    then:
-      state: { dhiCreated: true }
-      output:
-        - "SANDBOX"
-        - "  Name:    codex-dhi-demo"
-        - "  Agent:   codex"
-        - "  Kit:     oci://docker.io/sbx/codex:latest"
-        - "  CPU:     1"
-        - "  Memory:  2 GiB"
-        - ""
-        - "AGENT"
-        - "  ○ configuring 1 kit"
-        - { text: "  ✓ configured 1 kit (14s)", delay: pull }
-        - "sbx_001ma79d8c5jpq0zbkccrmx0ar3"
+- id: copy-in
+  when:
+    command:
+    - sbx
+    - ./hello.html
+    - web-demo:/home/agent/workspace/hello.html
+    args:
+      --cloud: cp
+    state:
+      demo: true
+  then:
+    state:
+      copied: true
+    output:
+    - Copied ./hello.html to web-demo:/home/agent/workspace/hello.html
 
-  - id: dhi-run-before-secret
-    when:
-      command: [sbx, run]
-      args:
-        --name: "codex-dhi-demo"
-    then:
-      stderr:
-        - "WARNING: no 'openai' secret stored — the agent would boot with no credential."
-        - "Store it first (lesson 2):  sbx secret set openai --cloud"
-      exit: 1
+- id: demo-shot
+  when:
+    command:
+    - sbx
+    - web-demo
+    - bash
+    args:
+      --cloud: exec
+      -lc: playwright screenshot file:///home/agent/workspace/hello.html /home/agent/workspace/hello.png
+    state:
+      copied: true
+  then:
+    state:
+      shot: true
+    output:
+    - Navigating to file:///home/agent/workspace/hello.html
+    - text: Capturing screenshot into /home/agent/workspace/hello.png
+      delay: short
 
-  - id: policy-balanced
-    completes: policy-balanced
-    when:
-      command: [sbx, policy, init, balanced]
-      state: { dhiCreated: true }
-    then:
-      state: { policySet: true }
-      output:
-        - { text: "Applied policy balanced to sandbox codex-dhi-demo (existing per-sandbox rules kept)", delay: short }
+- id: copy-back
+  completes: copy-back
+  when:
+    command:
+    - sbx
+    - web-demo:/home/agent/workspace/hello.png
+    - ./hello.png
+    args:
+      --cloud: cp
+    state:
+      shot: true
+  then:
+    files:
+    - create: hello.png
+      content: '(simulated picture)
 
-  - id: policy-deny
-    completes: policy-deny
-    when:
-      command: [sbx, policy, deny, network]
-      state: { dhiCreated: true }
-    then:
-      state: { denySet: true }
-      output:
-        - "This is the sandbox's own Docker governance policy. The sandbox picks the change up within a few minutes."
-        - { text: "Denied network cgr.dev, *.cgr.dev, chainguard.dev, *.chainguard.dev, wolfi.dev", delay: short }
+        '
+    output:
+    - Copied web-demo:/home/agent/workspace/hello.png to ./hello.png
 
-  - id: policy-ls
-    when:
-      command: [sbx, policy, ls]
-      state: { dhiCreated: true }
-    then:
-      output:
-        - "  Default:  deny-all"
-        - "DECISION   NETWORK"
-        - "allow      dhi.io"
-        - "allow      api.openai.com:443"
-        - "allow      auth.openai.com:443"
-        - "allow      chatgpt.com:443"
-        - "allow      github.com:443"
-        - "allow      deb.debian.org:80"
-        - "deny       cgr.dev"
-        - "deny       *.cgr.dev"
-        - "deny       chainguard.dev"
-        - "deny       *.chainguard.dev"
-        - "deny       wolfi.dev"
+- id: attach
+  when:
+    command:
+    - sbx
+    - attach
+    - web-demo
+    args:
+      --cloud: true
+    state:
+      demo: true
+  then:
+    output:
+    - Attaching to web-demo...
+    - text: '  (you are in the Claude Code session. Press Ctrl+\ to leave, and it keeps running)'
+      delay: short
 
-  # Guard: any policy verb before the DHI sandbox exists
-  - id: policy-before-run
-    when:
-      command: [sbx, policy]
-    then:
-      stderr:
-        - "Error: no cloud sandbox named codex-dhi-demo."
-        - "  try: sbx run -d --name codex-dhi-demo --cpus 1 --memory 2g --ttl 2h --allow-network dhi.io codex --cloud"
-      exit: 1
+- id: allow
+  when:
+    command:
+    - sbx
+    - allow
+    - network
+    - example.com
+    args:
+      --cloud: policy
+      --sandbox: web-demo
+    state:
+      demo: true
+  then:
+    state:
+      allowed: true
+    output:
+    - Allowed network example.com
+    - The sandbox picks the change up within a few minutes.
 
-  # ===================================================================
-  # Lesson 4 — Give the agent tools with MCP
-  # ===================================================================
+- id: page-denied
+  when:
+    command:
+    - sbx
+    - web-demo
+    - bash
+    args:
+      --cloud: exec
+      -lc: playwright screenshot --timeout 15000 https://example.com /tmp/page.png
+    state:
+      denied: true
+  then:
+    stderr:
+    - 'Error: page.goto: the network policy blocked https://example.com/'
+    exit: 1
 
-  - id: mcp-add
-    completes: mcp-add
-    when:
-      command: [sbx, exec]
-      args:
-        --url: { any: true }
-      state: { dhiCreated: true }
-    then:
-      state: { mcpAdded: true }
-      output:
-        - { text: "Added global MCP server 'dhi'.", delay: short }
-        - "MCP server may or may not require login. Run `codex mcp login dhi` to login."
+- id: page-allowed
+  when:
+    command:
+    - sbx
+    - web-demo
+    - bash
+    args:
+      --cloud: exec
+      -lc: playwright screenshot https://example.com /tmp/page.png
+    state:
+      allowed: true
+  then:
+    output:
+    - Navigating to https://example.com
+    - text: Capturing screenshot into /tmp/page.png
+      delay: short
 
-  - id: mcp-list
-    when:
-      command: [sbx, exec]
-      state: { mcpAdded: true }
-    then:
-      output:
-        - "Name  Url                 Bearer Token Env Var  Status   Auth"
-        - "dhi   https://dhi.io/mcp  -                     enabled  Unknown"
+- id: policy-deny
+  completes: policy-deny
+  when:
+    command:
+    - sbx
+    - deny
+    - network
+    - example.com
+    args:
+      --cloud: policy
+      --sandbox: web-demo
+    state:
+      allowed: true
+  then:
+    state:
+      denied: true
+    output:
+    - Denied network example.com
+    - DECISION   NETWORK
+    - allow      example.com
+    - deny       example.com
+    - The sandbox picks the change up within a few minutes.
 
-  - id: mcp-list-empty
-    when:
-      command: [sbx, exec]
-      args:
-        2: "mcp"
-      state: { dhiCreated: true }
-    then:
-      output:
-        - "No MCP servers configured yet. Try `codex mcp add` to add one."
+- id: deny-shop
+  when:
+    command:
+    - sbx
+    - deny
+    - network
+    - shop.example.com
+    args:
+      --cloud: policy
+      --sandbox: web-demo
+    state:
+      demo: true
+  then:
+    output:
+    - Denied network shop.example.com
 
-  - id: exec-before-run
-    when:
-      command: [sbx, exec]
-    then:
-      stderr:
-        - "Error: no cloud sandbox named codex-dhi-demo."
-        - "  try: sbx run -d --name codex-dhi-demo --cpus 1 --memory 2g --ttl 2h --allow-network dhi.io codex --cloud"
-      exit: 1
+- id: policy-ls
+  when:
+    command:
+    - sbx
+    - policy
+    - ls
+    - web-demo
+    args:
+      --cloud: true
+    state:
+      demo: true
+  then:
+    output:
+    - '  Default:  deny-all'
+    - DECISION   NETWORK
+    - allow      example.com
+    - deny       example.com
+    - deny       shop.example.com
+    - '# Shortened. Your own list also has the sites Claude Code needs.'
 
-  # ===================================================================
-  # Lesson 5 — Declarative, reproducible environments
-  # ===================================================================
+- id: policy-log
+  when:
+    command:
+    - sbx
+    - log
+    - web-demo
+    args:
+      --cloud: policy
+    state:
+      denied: true
+  then:
+    output:
+    - DECISION   NETWORK
+    - allow      example.com:443
+    - deny       example.com:443
 
-  - id: env-plan
-    when:
-      command: [sbx, env, plan]
-    then:
-      output:
-        - "ENVIRONMENT"
-        - "  Name:  codex-dhi-demo"
-        - "  File:  /Users/you/codex-dhi/dhi-mixin/sbxenv.yaml"
-        - ""
-        - "SANDBOX"
-        - "  + codex-dhi-demo"
-        - "      agent: codex"
-        - "      sandboxOptions.memory: 2g"
-        - "      sandboxOptions.cpus: 1"
-        - ""
-        - "KITS"
-        - "  + sbx/codex:latest"
-        - "  + /Users/you/codex-dhi/dhi-mixin"
-        - ""
-        - "SECRETS"
-        - "  + openai"
-        - "      command: printf '%s' \"${OPENAI_API_KEY:?export OPENAI_API_KEY first}\""
-        - "      workdir: fresh host temporary directory"
-        - ""
-        - "BINDINGS"
-        - "  ! openai — present, not recorded as applied, needs your approval"
-        - "      apiKey.domains: api.openai.com"
-        - ""
-        - "  3 to add · 0 to change · 0 to destroy · 1 needs approval"
-        - "  ! this plan runs commands on this machine, outside the sandbox, with your own privileges"
+- id: rm-demo
+  when:
+    command:
+    - sbx
+    - rm
+    args:
+      --force: web-demo
+      --cloud: true
+    state:
+      demo: true
+  then:
+    state:
+      demo: false
+      copied: false
+      shot: false
+      allowed: false
+      denied: false
+    output:
+    - '  ○ removing sandbox web-demo'
+    - Removed sandbox web-demo
 
-  - id: env-run
-    completes: env-run
-    when:
-      command: [sbx, env, run]
-    then:
-      state: { envRun: true }
-      output:
-        - "  3 to add · 0 to change · 0 to destroy · 1 needs approval"
-        - "? Apply this plan? Yes"
-        - ""
-        - "SANDBOX"
-        - "  Name:       codex-dhi-demo"
-        - "  Agent:      codex"
-        - "  Kits:       docker.io/sbx/codex:latest"
-        - "              /Users/you/codex-dhi/dhi-mixin"
-        - "  CPU:        1"
-        - "  Memory:     2g"
-        - ""
-        - "AGENT"
-        - "    assembling kit image from 2 kits"
-        - { text: "  ✓ assembled kit image (4 layers)", delay: pull }
-        - "    setting 4 environment variables"
-        - "      +CODEX_MODEL +CODEX_REASONING_EFFORT +DHI_MCP_URL (+1 more)"
-        - "    registering 3 startup commands, run on every container start"
-        - "      ○ Register the DHI MCP server with codex/claude (best-effort;… (kit=dhi-mixin, user=1000)"
-        - ""
-        - { text: "  ✓ Created sandbox codex-dhi-demo", delay: short }
+- id: hub-name
+  when:
+    command:
+    - export
+  then:
+    output:
+    - '# DOCKERHUB_USER is set'
 
-  - id: env-rm
-    when:
-      command: [sbx, env, rm]
-    then:
-      state: { envRun: false }
-      output:
-        - "  0 to add · 0 to change · 3 to destroy"
-        - "Removed sandbox codex-dhi-demo"
-        - "Removed secrets scoped to codex-dhi-demo"
+- id: login
+  when:
+    command:
+    - docker
+    - login
+  then:
+    state:
+      hub: true
+    output:
+    - Login Succeeded
 
-  # ===================================================================
-  # Lesson 6 — The Agentic Platform & scale; teardown
-  # ===================================================================
+- id: push-kit
+  completes: push-kit
+  when:
+    command:
+    - docker
+    - buildx
+    - build
+    - my-playwright
+    args:
+      -f: my-playwright/my-playwright.yaml
+      --platform: linux/amd64,linux/arm64
+      -t: $DOCKERHUB_USER/my-playwright:1.0.0
+      --push: true
+    state:
+      hub: true
+  then:
+    state:
+      kit: true
+    output:
+    - '#13 [kit] stage sources /usr/share/sandbox/kit/my-playwright'
+    - '#14 exporting to image'
+    - text: '#14 pushing layers'
+      delay: pull
+    - text: '#14 pushing manifest for docker.io/your-dockerhub-username/my-playwright:1.0.0 done'
+      delay: short
 
-  - id: docker-model-run
-    when:
-      command: [docker, model, run]
-    then:
-      output:
-        - { text: "Hello, how can I help you today?", delay: pull }
+- id: push-set
+  completes: push-set
+  when:
+    command:
+    - docker
+    - buildx
+    - build
+    - web-tester
+    args:
+      -f: web-tester/web-tester.yaml
+      --platform: linux/amd64,linux/arm64
+      --build-arg: namespace=$DOCKERHUB_USER
+      -t: $DOCKERHUB_USER/web-tester:1.0.0
+      --push: true
+    state:
+      kit: true
+  then:
+    state:
+      set: true
+    output:
+    - '#5 resolve docker.io/sbx/claude:2.1.267'
+    - '#6 resolve docker.io/your-dockerhub-username/my-playwright:1.0.0'
+    - '#9 exporting to image'
+    - text: '#9 pushing layers'
+      delay: pull
+    - text: '#9 pushing manifest for docker.io/your-dockerhub-username/web-tester:1.0.0 done'
+      delay: short
 
-  - id: docker-agent-run
-    when:
-      command: [docker, agent, run]
-    then:
-      output:
-        - { text: "\"Arrgh! What's up, matey? Want a drink, or a ship?\"", delay: pull }
+- id: push-first
+  when:
+    command:
+    - docker
+    - buildx
+    - build
+  then:
+    stderr:
+    - 'ERROR: push access denied, or a kit in the set is not published yet. Run `docker login`, then publish my-playwright, then the set.'
+    exit: 1
 
-  # ===================================================================
-  # Convenience: read the seeded scripts & files
-  # ===================================================================
+- id: inspect
+  when:
+    command:
+    - sbx
+    - kit
+    - inspect
+    - docker.io/$DOCKERHUB_USER/web-tester:1.0.0
+    state:
+      set: true
+  then:
+    output:
+    - 'Kit:      docker.io/your-dockerhub-username/web-tester:1.0.0'
+    - 'Kind:     workload'
+    - 'Name:     Claude Code with Playwright'
+    - 'Args:     site (required)'
+    - 'Network:  example.com is added from the site value'
 
-  - id: ls-files
-    when:
-      command: [ls]
-    then:
-      output: ["dhi-mixin/  launch.sh  teardown.sh"]
+- id: inspect-first
+  when:
+    command:
+    - sbx
+    - kit
+    - inspect
+  then:
+    stderr:
+    - 'Error: that kit is not published yet. Run the previous step first.'
+    exit: 1
 
-  - id: cat-launch
-    when:
-      command: [cat]
-      args:
-        0: "launch.sh"
-    then:
-      output:
-        - "#!/usr/bin/env bash"
-        - "# Bring up a coding agent in a Docker Cloud Sandbox."
-        - "AGENT=codex; NAME=\"${SBX_DEMO_NAME:-codex-demo}\"; TTL=\"${SBX_DEMO_TTL:-4h}\""
-        - "cloud_preflight \"$NAME\""
-        - "sbx --cloud run -d --name \"$NAME\" --cpus \"$CPUS\" --memory \"$MEM\" --ttl \"$TTL\" \"$AGENT\""
+- id: run-set
+  when:
+    command:
+    - sbx
+    - run
+    - $DOCKERHUB_USER/web-tester:1.0.0
+    args:
+      --name: team-test
+      --kit-arg: site=example.com
+    state:
+      set: true
+  then:
+    output:
+    - SANDBOX
+    - '  Name:       team-test'
+    - '  Agent:      web-tester'
+    - text: '  ✓ assembled kit image'
+      delay: pull
+    - '  ✓ Created sandbox team-test'
 
-  - id: cat-teardown
-    when:
-      command: [cat]
-      args:
-        0: "teardown.sh"
-    then:
-      output:
-        - "#!/usr/bin/env bash"
-        - "NAME=\"${SBX_DEMO_NAME:-codex-demo}\""
-        - "sbx --cloud rm --force \"$NAME\""
+- id: env-plan
+  when:
+    command:
+    - sbx
+    - plan
+    - cloud/sbxenv.yaml
+    args:
+      --cloud: env
+      --env-arg: namespace=$DOCKERHUB_USER
+  then:
+    output:
+    - ENVIRONMENT
+    - '  Name:  web-cloud'
+    - '  File:  /Users/you/project/cloud/sbxenv.yaml'
+    - ''
+    - SANDBOX
+    - '  + web-cloud'
+    - '      agent: web-tester'
+    - ''
+    - KITS
+    - '  + docker.io/your-dockerhub-username/web-tester:1.0.0'
+    - '      args.site: example.com'
+    - ''
+    - '  1 to add · 0 to change · 0 to destroy'
 
-  - id: cat-sbxenv
-    when:
-      command: [cat]
-      args:
-        0: "dhi-mixin/sbxenv.yaml"
-    then:
-      output:
-        - "schemaVersion: \"1\""
-        - "name: codex-dhi-demo"
-        - "agent: codex"
-        - "kits:"
-        - "  - source: sbx/codex:latest"
-        - "  - source: ."
-        - "workspace: ."
-        - "sandboxOptions:"
-        - "  cpus: 1"
-        - "  memory: 2g"
-        - "secrets:"
-        - "  openai:"
-        - "    command: printf '%s' \"${OPENAI_API_KEY:?export OPENAI_API_KEY first}\""
-        - "bindings:"
-        - "  openai:"
-        - "    apiKey:"
-        - "      domains: [api.openai.com]"
+- id: env-create
+  completes: env-create
+  when:
+    command:
+    - sbx
+    - create
+    - cloud/sbxenv.yaml
+    args:
+      --cloud: env
+      --env-arg: namespace=$DOCKERHUB_USER
+      --ttl: 1h
+      --on-timeout: delete
+    state:
+      set: true
+  then:
+    state:
+      cloud: true
+    output:
+    - ENVIRONMENT
+    - '  Name:  web-cloud'
+    - '  File:  /Users/you/project/cloud/sbxenv.yaml'
+    - ''
+    - SANDBOX
+    - '  + web-cloud'
+    - '      agent: web-tester'
+    - ''
+    - KITS
+    - '  + docker.io/your-dockerhub-username/web-tester:1.0.0'
+    - '      args.site: example.com'
+    - ''
+    - '? Apply this plan? Yes'
+    - text: '  ✓ configured kits'
+      delay: pull
+    - '  ✓ Created sandbox web-cloud'
+
+- id: env-create-first
+  when:
+    command:
+    - sbx
+    - create
+    - cloud/sbxenv.yaml
+    args:
+      --cloud: env
+      --env-arg: namespace=$DOCKERHUB_USER
+      --ttl: 1h
+      --on-timeout: delete
+  then:
+    stderr:
+    - 'Error: docker.io/your-dockerhub-username/web-tester:1.0.0 is not published yet. Do lesson 5 first.'
+    exit: 1
+
+- id: cloud-policy
+  when:
+    command:
+    - sbx
+    - policy
+    - ls
+    - web-cloud
+    args:
+      --cloud: true
+    state:
+      cloud: true
+  then:
+    output:
+    - '  Default:  deny-all'
+    - DECISION   NETWORK
+    - allow      example.com
+    - allow      reports.example.com
+    - '# Shortened. Your own list also has the setup sites and the sites Claude Code needs.'
+
+- id: cloud-shot
+  completes: cloud-shot
+  when:
+    command:
+    - sbx
+    - web-cloud
+    - bash
+    args:
+      --cloud: exec
+      -lc: playwright screenshot https://example.com /tmp/page.png
+    state:
+      cloud: true
+  then:
+    state:
+      page: true
+    output:
+    - Navigating to https://example.com
+    - text: Capturing screenshot into /tmp/page.png
+      delay: short
+
+- id: cloud-copy
+  when:
+    command:
+    - sbx
+    - web-cloud:/tmp/page.png
+    - ./page.png
+    args:
+      --cloud: cp
+    state:
+      page: true
+  then:
+    files:
+    - create: page.png
+      content: '(simulated picture)
+
+        '
+    output:
+    - Copied web-cloud:/tmp/page.png to ./page.png
+
+- id: cloud-log
+  when:
+    command:
+    - sbx
+    - log
+    - web-cloud
+    args:
+      --cloud: policy
+    state:
+      cloud: true
+  then:
+    output:
+    - DECISION   NETWORK
+    - allow      example.com:443
+
+- id: env-rm
+  when:
+    command:
+    - sbx
+    - rm
+    - cloud/sbxenv.yaml
+    args:
+      --cloud: env
+      --env-arg: namespace=$DOCKERHUB_USER
+  then:
+    state:
+      cloud: false
+      page: false
+    output:
+    - SANDBOX
+    - '  - web-cloud'
+    - '  0 to add · 0 to change · 1 to destroy'
+    - Removed sandbox web-cloud
+
+- id: demo-needed
+  when:
+    command:
+    - sbx
+    - web-demo
+  then:
+    stderr:
+    - 'Error: no cloud sandbox named web-demo. Do the steps above in order: start it, copy the page in, then take the screenshot.'
+    exit: 1
+
+- id: cloud-needed
+  when:
+    command:
+    - sbx
+    - web-cloud
+  then:
+    stderr:
+    - 'Error: no cloud sandbox named web-cloud. Run the `sbx --cloud env create` step first.'
+    exit: 1
+
+- id: ls-moved
+  when:
+    command:
+    - sbx
+    - ls
+    args:
+      --cloud: true
+    state:
+      moved: true
+  then:
+    output:
+    - SANDBOX         AGENT    ID        STATUS      CREATED
+    - web-test-cloud  claude   sbx_001a   ● running   1m
+
+- id: ls-demo
+  when:
+    command:
+    - sbx
+    - ls
+    args:
+      --cloud: true
+    state:
+      demo: true
+  then:
+    output:
+    - SANDBOX         AGENT    ID        STATUS      CREATED
+    - web-demo        claude   sbx_001b   ● running   1m
+
+- id: ls-cloud
+  when:
+    command:
+    - sbx
+    - ls
+    args:
+      --cloud: true
+    state:
+      cloud: true
+  then:
+    output:
+    - SANDBOX         AGENT    ID        STATUS      CREATED
+    - web-cloud       claude   sbx_001c   ● running   1m
+
+- id: all-gone
+  completes: all-gone
+  when:
+    command:
+    - sbx
+    - ls
+    args:
+      --cloud: true
+  then:
+    output:
+    - No sandboxes found
+
+- id: cp-order
+  when:
+    command:
+    - sbx
+  then:
+    stderr:
+    - 'Error: a step before this one is missing. Run the blocks in this lesson from the top.'
+    exit: 1
+
+- id: model
+  when:
+    command:
+    - docker
+    - model
+    - run
+    - ai/smollm2
+    - Hi
+  then:
+    output:
+    - text: Hello, how can I help you today?
+      delay: pull
+
+- id: agent
+  when:
+    command:
+    - docker
+    - agent
+    - run
+    - agentcatalog/pirate
+    args:
+      --model: dmr/ai/smollm2
+      --exec: Say hi in one short sentence.
+  then:
+    output:
+    - text: '"Arrgh! What''s up, matey?"'
+      delay: pull

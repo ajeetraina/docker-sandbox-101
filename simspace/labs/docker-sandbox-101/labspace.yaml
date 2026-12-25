@@ -26,7 +26,7 @@ files:
     agent: claude
     workspace: .
     kits:
-      - docker.io/sbx/mise:latest
+      - docker.io/sbx/playwright:latest
     ports:
       - sandbox: 8000
         host: 8000
@@ -62,6 +62,8 @@ sections:
         title: "Run your first agent in a sandbox"
       - id: list-sandboxes
         title: "See the sandbox running"
+      - id: make-page
+        title: "Ask the agent to make hello.html"
 
   - title: "Customize your sandbox with kits"
     contentPath: 03-kits.md
@@ -69,7 +71,9 @@ sections:
       - id: allow-network
         title: "Allow a host through the proxy"
       - id: run-with-kit
-        title: "Run an agent with a kit"
+        title: "Run an agent with the Playwright kit"
+      - id: first-shot
+        title: "Take a screenshot of hello.html"
 
   - title: "Define and share your environment"
     contentPath: 04-share-environment.md

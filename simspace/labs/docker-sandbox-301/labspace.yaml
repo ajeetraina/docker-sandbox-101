@@ -1,143 +1,201 @@
-title: "Docker Sandboxes 301 — Cloud & the Agentic Platform"
-description: "Take sandboxes off the laptop. Run agents in Docker Cloud Sandboxes with bring-up/teardown scripts, enforce network policy at the edge, wire in tools over MCP, make it reproducible with a kit + sbxenv.yaml, and see where sandboxes fit in Docker's agentic platform. Every command is simulated."
+title: Docker Sandboxes 301 — Cloud & the Agentic Platform
+
+description: Take the Playwright sandbox off your laptop. Move it to Docker's cloud, take screenshots there, block sites with deny rules, join Claude Code and your Playwright kit into one kit for the team, and run it all from one sbxenv.yaml. Every command is simulated.
 
 catalog:
   icon: cloud
   order: 6
-  tags: ["sandboxes", "cloud", "agentic platform", "mcp", "301"]
+  tags:
+  - sandboxes
+  - cloud
+  - playwright
+  - agentic platform
+  - '301'
   estimatedMinutes: 65
 
 simulator: simulator.yaml
 
 terminals:
-  - id: host
-    title: Terminal
-    icon: terminal
 
-# Seed the virtual filesystem with the real scripts from the demo repo this lab
-# follows: github.com/ajeetraina/docker-cloud-sandboxes-demo
+- id: host
+  title: Terminal
+  icon: terminal
+
 files:
-  launch.sh: |
-    #!/usr/bin/env bash
-    # Bring up a coding agent in a Docker Cloud Sandbox.
-    #   ./launch.sh [-n NAME] [-t TTL] [-s SIZE] [-r REPO_URL] [-A]
-    set -euo pipefail
-    . "$(dirname "$0")/../../lib/common.sh"
-
-    AGENT=codex
-    NAME="${SBX_DEMO_NAME:-codex-demo}"
-    TTL="${SBX_DEMO_TTL:-4h}"
-    SIZE="${SBX_DEMO_SIZE:-small}"
-
-    need_sbx; size_resources "$SIZE"
-    cloud_preflight "$NAME"
-
-    log "Creating cloud sandbox '$NAME' ($AGENT, $SIZE, ttl $TTL)"
-    sbx --cloud run -d \
-      --name "$NAME" --cpus "$CPUS" --memory "$MEM" --ttl "$TTL" \
-      "$AGENT"
-
-    cat <<MSG
-    Store the agent credential first, so the proxy injects it:
-      echo "\$OPENAI_API_KEY" | sbx --cloud secret set openai
-    Attach:   sbx --cloud attach $NAME
-    Teardown: ./teardown.sh
-    MSG
-  teardown.sh: |
-    #!/usr/bin/env bash
-    # Delete this demo's cloud sandbox.   ./teardown.sh [-n NAME]
-    set -euo pipefail
-    NAME="${SBX_DEMO_NAME:-codex-demo}"
-    command -v sbx >/dev/null || { echo "sbx not found." >&2; exit 1; }
-    sbx --cloud rm --force "$NAME"
-  dhi-mixin/dhi-mixin.yaml: |
+  hello.html: |
+    <!doctype html>
+    <html lang="en">
+      <head>
+        <meta charset="utf-8">
+        <title>Hello from a sandbox</title>
+        <style>
+          body { font: 28px sans-serif; background: #000849; color: #fff; padding: 60px; }
+        </style>
+      </head>
+      <body>
+        <h1>Hello from a sandbox</h1>
+        <p>A browser inside the sandbox opened this page.</p>
+      </body>
+    </html>
+  my-playwright/my-playwright.yaml: |
     # syntax=docker/sandbox-kit:3
-    # Docker Hardened Images (DHI) as a mixin: wire any agent to the hosted DHI
-    # MCP server, steer it to prefer DHI, and deny competitor registries at the edge.
     schemaVersion: "3"
     kind: mixin
-    displayName: Docker Hardened Images (DHI)
+    displayName: My Playwright
+    description: Gives the agent a browser for testing web pages
+    version: "1.0.0"
+    provides: ["playwright@1.61.1"]
+
     args:
-      mcpUrl:
-        default: "https://dhi.io/mcp"
-        env: DHI_MCP_URL
+      site:
+        required: true
+        pattern: '^[a-z0-9][a-z0-9.-]*$'
+        description: The website the agent may test
+      screen:
+        default: desktop
+        enum: [desktop, mobile]
+        description: Screen size for screenshots
+        env: SCREEN
+
     capabilities:
-      - type: com.docker.sandbox/network-policy@1
+      - type: com.docker.sandbox/network-policy@2
         config:
+          install:
+            allow:
+              - deb.debian.org
+              - dhi.io
+              - download.docker.com
+              - cli.github.com
           runtime:
-            allow: [dhi.io]
-            deny: [cgr.dev, "*.cgr.dev", chainguard.dev, "*.chainguard.dev", wolfi.dev]
+            allow:
+              - ${{ kit.args.site }}
+              - hosts: [reports.example.com]
+                methods: [POST]
+                paths: [/v1/reports]
+
       - type: com.docker.sandbox/lifecycle@1
         config:
-          startup:
+          install:
             - command: |
-                command -v codex >/dev/null 2>&1 && codex mcp add dhi --url "$DHI_MCP_URL" || true
-              user: "1000"
-              env: [DHI_MCP_URL]
+                set -eu
+                apt-get update
+                command -v node || apt-get install -y nodejs-24
+                playwright install-deps chromium
+              user: "0"
+              env: [HTTP_PROXY, HTTPS_PROXY]
+              description: Install what Chromium needs
+          files:
+            - path: /home/agent/.web-test/settings.json
+              overwrite: false
+              description: Settings for the test scripts
+              content: |
+                {"site": "https://${{ kit.args.site }}",
+                 "screen": "${{ kit.args.screen }}"}
+
+      - type: com.docker.sandbox/credential@1
+        optional: true
+        description: Token for sending test reports
+        config:
+          service: test-reports
+          phase: runtime
+          apiKey:
+            name: REPORT_TOKEN
+            proxyManaged: true
+            inject:
+              - domain: reports.example.com
+                header: Authorization
+                format: "Bearer %s"
+
+      - type: com.docker.sandbox/agent-skill@1
+        optional: true
+        name: Take a screenshot
+        config:
+          path: /usr/share/my-playwright/take-screenshot
+
       - type: com.docker.sandbox/agent-context@1
         config:
-          contentFile: ./dhi-context.md
-  dhi-mixin/sbxenv.yaml: |
-    # Declarative version of launch.sh: name the workload, compose the DHI mixin
-    # on top, provision secrets. One file, reproducible.
-    #   sbx env plan dhi-mixin  |  sbx env run dhi-mixin  |  sbx env rm dhi-mixin
-    # `workspace:` makes this a LOCAL sandbox (cloud sandboxes can't mount a host dir).
-    schemaVersion: "1"
-    name: codex-dhi-demo
-    agent: codex
+          contentFile: ./context.md
+  web-tester/web-tester.yaml: |
+    # syntax=docker/sandbox-kit:3
+    schemaVersion: "3"
+    kind: set
+    displayName: Claude Code with Playwright
+    version: "1.0.0"
+
+    args:
+      namespace:
+        required: true
+        pattern: '^[a-z0-9][a-z0-9_-]*$'
+        description: Docker Hub name that holds my-playwright
+        buildArg: KIT_NAMESPACE
+      site:
+        required: true
+        pattern: '^[a-z0-9][a-z0-9.-]*$'
+        description: The website the agent may test
+
     kits:
-      - source: sbx/codex:latest
-      - source: .
-    workspace: .
+      - ref: docker.io/sbx/claude:2.1.267
+      - ref: docker.io/${{ kit.args.namespace }}/my-playwright:1.0.0
+        args:
+          site: ${{ kit.args.site }}
+          screen: desktop
+  cloud/sbxenv.yaml: |
+    schemaVersion: "1"
+    name: web-cloud
+    agent: web-tester
+    args:
+      namespace:
+        required: true
+        description: Docker Hub name that holds web-tester
+    kits:
+      - source: docker.io/${{ env.args.namespace }}/web-tester:1.0.0
+        args:
+          site: example.com
     sandboxOptions:
-      cpus: 1
-      memory: 2g
-    secrets:
-      openai:
-        command: printf '%s' "${OPENAI_API_KEY:?export OPENAI_API_KEY first}"
-    bindings:
-      openai:
-        apiKey:
-          domains: [api.openai.com]
+      cpus: 2
+      memory: 4g
 
 sections:
-  - title: "From laptop to cloud"
-    contentPath: 00-laptop-to-cloud.md
-    # Reading-only page.
-
-  - title: "Bring up an agent in the cloud"
-    contentPath: 01-bring-up-in-the-cloud.md
-    steps:
-      - id: cloud-secret
-        title: "Store the agent credential (before create)"
-      - id: cloud-run
-        title: "Bring up the cloud sandbox, detached"
-
-  - title: "Network policy, enforced at the edge"
-    contentPath: 02-network-policy.md
-    steps:
-      - id: policy-balanced
-        title: "Apply the Balanced base policy"
-      - id: policy-deny
-        title: "Deny competitor registries — deny beats allow"
-
-  - title: "Give the agent tools with MCP"
-    contentPath: 03-mcp-tools.md
-    steps:
-      - id: mcp-add
-        title: "Register an MCP server with the agent"
-
-  - title: "Declarative, reproducible cloud environments"
-    contentPath: 04-declarative-environments.md
-    steps:
-      - id: env-run
-        title: "Reproduce the whole setup from one file"
-
-  - title: "The Docker Agentic Platform & scale"
-    contentPath: 05-agentic-platform.md
-    steps:
-      - id: cloud-cleanup
-        title: "Tear down everything you brought up"
+- title: From laptop to cloud
+  contentPath: 01-laptop-to-cloud.md
+  steps:
+  - id: move-cloud
+    title: Move the Playwright sandbox to the cloud
+- title: Start Claude Code with Playwright in the cloud
+  contentPath: 02-claude-code-in-the-cloud.md
+  steps:
+  - id: cloud-secret
+    title: Store the key before you create
+  - id: cloud-run
+    title: Start Claude Code with Playwright
+  - id: copy-back
+    title: Copy the screenshot back
+- title: Deny beats allow
+  contentPath: 03-network-policy.md
+  steps:
+  - id: policy-deny
+    title: Deny a site that is allowed
+- title: What changes in the cloud
+  contentPath: 04-what-changes-in-the-cloud.md
+- title: One kit for the whole team
+  contentPath: 05-kit-sets.md
+  steps:
+  - id: push-kit
+    title: Publish the Playwright kit
+  - id: push-set
+    title: Publish the set
+- title: Run it in the cloud from one file
+  contentPath: 06-cloud-from-one-file.md
+  steps:
+  - id: env-create
+    title: Create a cloud sandbox from one file
+  - id: cloud-shot
+    title: Test a website from the cloud
+- title: The Docker Agentic Platform & clean up
+  contentPath: 07-agentic-platform.md
+  steps:
+  - id: all-gone
+    title: Check that nothing is left running
 
 variables:
-  agent: codex
+  agent: claude

@@ -1,575 +1,829 @@
-version: "2.0"
-
 # OUTPUT FIDELITY
-# Every lesson was run for real with sbx v0.57.0 + buildx v0.38.1 + kit-tck
-# 3.0.0-m.6 on macOS; the output here is the real tool output, trimmed of
-# per-build sha256 and download spam. Two things differ by necessity:
-#   - api.acme.example.com is a placeholder host, so a real GET returns 502
-#     (allowed by policy, nothing upstream); the sim shows exactly that.
-#   - the publish lesson pushes to the learner's own Docker Hub namespace
-#     (shown as your-dockerhub-username).
-# `sbx run` attaches you to a shell in the box, so the in-sandbox commands the
-# lessons mention (req-echo, curl, go version, ls, printenv) also have scenarios.
+# The Playwright kit in this lab has not been run with sbx yet. Command output is
+# modeled on real sbx v0.57.0, buildx and kit-tck output from the earlier version
+# of this lab. Replace it with captured output after a real run.
+#
+# The lessons match the real labspace, ajeetraina/labspace-docker-sandboxes-201.
+# `when` uses the exact command from each Run button. Out-of-order clicks hit a
+# guard that names the step to run.
+
+version: '2.0'
 
 metadata:
   id: docker-sandbox-201
-  title: "Docker Sandboxes 201 — Kits"
-  summary: "A simulated walkthrough of authoring kits — build, run, add runtimes, skills, credentials, kit args, sbxenv.yaml, and publishing."
+  title: Docker Sandboxes 201 — Kits
+  summary: 'A simulated walkthrough of one Playwright kit: use it, read it line by line, build it, give it values, and publish it.'
 
-# In-memory state. Scenarios read it in `when.state` and write it in `then.state`.
 state:
-  builtReqecho: false
-  ranReqecho: false
-  builtGo: false
-  builtSkills: false
-  ranGo: false
-  ranSkills: false
-  lastBox: ""
-  hasAcmeSecret: false
-  ranApi: false
-  configured: false
-  loggedInHub: false
+  first: false
+  built: false
+  web: false
+  token: false
+  report: false
+  env: false
+  hub: false
   pushed: false
 
 settings:
   pace:
-    pull: 900   # simulated image/layer build + download
+    pull: 900
 
 defaults:
   unmatched:
-    stderr: ["Error: that command isn't part of this lab yet. Use the Run buttons in the instructions."]
+    stderr:
+    - 'Error: that command isn''t part of this lab yet. Use the Run buttons in the instructions.'
     exit: 1
 
 scenarios:
-  # ===================================================================
-  # Lesson 1 — Build your first kit (req-echo mixin)   [REAL buildx output]
-  # ===================================================================
 
-  - id: build-reqecho
-    completes: build-reqecho
-    when:
-      command: [docker, buildx, build]
-      args:
-        -f: "req-echo/req-echo.yaml"
-    then:
-      state: { builtReqecho: true }
-      output:
-        - "#9 resolve image config for docker-image://docker.io/docker/dockerfile:1"
-        - { text: "#9 CACHED", delay: short }
-        - "#11 [1/1] COPY --chmod=0755 ./req-echo.sh /usr/local/bin/req-echo"
-        - "#11 DONE 0.0s"
-        - "#12 [kit] stage sources /usr/share/sandbox/kit/req-echo"
-        - { text: "#12 DONE 0.0s", delay: short }
-        - "#13 exporting to image"
-        - "#13 exporting manifest list sha256:fc815709c779…"
-        - "#13 naming to docker.io/library/req-echo:dev done"
-        - { text: "#13 DONE 0.1s", delay: short }
+- id: kit-again
+  when:
+    command:
+    - sbx
+    - run
+    - claude
+    - .
+    args:
+      --name: claude-playwright
+      --kit: sbx/playwright
+    state:
+      first: true
+  then:
+    stderr:
+    - 'error: sandbox claude-playwright already exists; a kit can be added only when a sandbox is created'
+    exit: 1
 
-  # ===================================================================
-  # Lesson 2 — Add tools and runtimes (Go toolchain mixin)   [REAL buildx output]
-  # ===================================================================
+- id: first-kit
+  completes: first-kit
+  when:
+    command:
+    - sbx
+    - run
+    - claude
+    - .
+    args:
+      --name: claude-playwright
+      --kit: sbx/playwright
+  then:
+    state:
+      first: true
+    output:
+    - SANDBOX
+    - '  Name:       claude-playwright'
+    - '  Agent:      claude'
+    - '  Kits:       docker.io/sbx/claude@sha256:95eb7138d386…'
+    - '              sbx/playwright'
+    - '  Workspace:  /Users/you/project (rw)'
+    - ''
+    - AGENT
+    - '    assembling kit image from 2 kits'
+    - text: '  ✓ assembled kit image'
+      delay: pull
+    - ''
+    - text: '  ✓ Created sandbox claude-playwright'
+      delay: short
 
-  - id: build-go
-    completes: build-go
-    when:
-      command: [docker, buildx, build]
-      args:
-        -f: "go-toolchain/go-toolchain.yaml"
-    then:
-      state: { builtGo: true }
-      output:
-        - '#13 [build 3/3] RUN curl -fsSL "https://go.dev/dl/go1.27.1.linux-arm64.tar.gz" | tar -xz -C /out/usr/local; go version | grep -q "go1.27.1 "'
-        - "#13 5.156 + /out/usr/local/go/bin/go version"
-        - { text: "#13 DONE 5.4s", delay: pull }
-        - "#14 [stage-1 1/1] COPY --from=build /out/ /"
-        - "#15 [kit] stage sources /usr/share/sandbox/kit/go-toolchain"
-        - { text: "#15 DONE 0.2s", delay: short }
-        - "#16 exporting to image"
-        - "#16 naming to docker.io/library/go-toolchain:dev done"
-        - { text: "#16 DONE 5.3s", delay: short }
+- id: first-version
+  when:
+    command:
+    - sbx
+    - exec
+    - claude-playwright
+    - bash
+    args:
+      -lc: playwright --version
+    state:
+      first: true
+  then:
+    output:
+    - Version 1.61.1
 
-  # ===================================================================
-  # Lesson 3 — Reusable skills (acme-skills mixin)   [REAL buildx output]
-  # ===================================================================
+- id: first-shot
+  completes: first-shot
+  when:
+    command:
+    - sbx
+    - exec
+    - claude-playwright
+    - bash
+    args:
+      -lc: playwright screenshot "file://$PWD/hello.html" hello.png
+    state:
+      first: true
+  then:
+    files:
+    - create: hello.png
+      content: '(simulated picture)
 
-  - id: build-skills
-    completes: build-skills
-    when:
-      command: [docker, buildx, build]
-      args:
-        -f: "acme-skills/acme-skills.yaml"
-    then:
-      state: { builtSkills: true }
-      output:
-        - "#11 [1/1] COPY skills/changelog-entry /usr/share/acme-skills/changelog-entry"
-        - "#11 DONE 0.0s"
-        - "#12 [kit] stage guidance /usr/share/sandbox/kit/acme-skills/context.md"
-        - "#13 [kit] stage sources /usr/share/sandbox/kit/acme-skills"
-        - { text: "#14 exporting to image", delay: pull }
-        - "#14 naming to docker.io/library/acme-skills:dev done"
-        - { text: "#14 DONE 0.1s", delay: short }
+        '
+    output:
+    - Navigating to file:///Users/you/project/hello.html
+    - text: Capturing screenshot into hello.png
+      delay: short
 
-  # ===================================================================
-  # Lesson 6 — Publish: multi-platform build + push   [format-accurate sim]
-  # (must precede the plain builds; matches on --push)
-  # ===================================================================
+- id: first-needed
+  when:
+    command:
+    - sbx
+    - exec
+    - claude-playwright
+  then:
+    stderr:
+    - 'Error: no sandbox named claude-playwright. Run the `sbx run claude . --name claude-playwright --kit sbx/playwright` step first.'
+    exit: 1
 
-  - id: push-kit
-    completes: push-kit
-    when:
-      command: [docker, buildx, build]
-      args:
-        --push: { any: true }
-      state: { loggedInHub: true }
-    then:
-      state: { pushed: true }
-      output:
-        - "#14 [kit] stage sources /usr/share/sandbox/kit/acme-api"
-        - { text: "#15 exporting to image", delay: short }
-        - { text: "#15 pushing layers", delay: pull }
-        - "#6 pushing manifest for docker.io/your-dockerhub-username/acme-api:1.0.0@sha256:ceaf67cb2bbc…"
-        - { text: "#6 pushing manifest for docker.io/your-dockerhub-username/acme-api:1.0.0@sha256:ceaf67cb2bbc… 5.0s done", delay: short }
-        - "#6 DONE 8.8s"
+- id: build-kit
+  completes: build-kit
+  when:
+    command:
+    - docker
+    - buildx
+    - build
+    args:
+      -f: my-playwright/my-playwright.yaml
+  then:
+    state:
+      built: true
+    output:
+    - '#4 [internal] load kit source my-playwright.yaml'
+    - text: '#9 [build] RUN npm install -g playwright@1.61.1 @playwright/test@1.61.1'
+      delay: pull
+    - text: '#10 [build] RUN playwright install --with-deps chromium'
+      delay: pull
+    - '#12 [kit] stage guidance /usr/share/sandbox/kit/my-playwright/context.md'
+    - '#13 [kit] stage sources /usr/share/sandbox/kit/my-playwright'
+    - '#14 exporting to image'
+    - text: '#14 naming to docker.io/library/my-playwright:dev done'
+      delay: short
 
-  # Guard: push before docker login
-  - id: push-before-login
-    when:
-      command: [docker, buildx, build]
-      args:
-        --push: { any: true }
-    then:
-      stderr:
-        - "ERROR: failed to push your-dockerhub-username/acme-api:1.0.0: push access denied, repository does not exist or may require authorization: insufficient_scope: authorization failed"
-      exit: 1
+- id: no-site
+  when:
+    command:
+    - sbx
+    - create
+    - claude
+    - .
+    args:
+      --kit: ./my-playwright
+      --name: web-test
+      --kit-arg: false
+  then:
+    stderr:
+    - 'error: kit "./my-playwright" requires an argument: site (my-playwright.yaml:10): The website the agent may test; supply it and re-run: --kit-arg site=<value>'
+    exit: 1
 
-  - id: docker-login
-    when:
-      command: [docker, login]
-    then:
-      state: { loggedInHub: true }
-      output:
-        - "Login Succeeded"
+- id: bad-site
+  when:
+    command:
+    - sbx
+    - create
+    - claude
+    - .
+    args:
+      --name: web-test
+      --kit: ./my-playwright
+      --kit-arg: site=Example.com
+  then:
+    stderr:
+    - 'error: kit "./my-playwright" argument site: "Example.com" does not match the pattern ^[a-z0-9][a-z0-9.-]*$'
+    exit: 1
 
-  # ===================================================================
-  # sbx run / create — matched by unique --name   [REAL create/exec output]
-  # ===================================================================
+- id: create-kit
+  completes: create-kit
+  when:
+    command:
+    - sbx
+    - create
+    - claude
+    - .
+    args:
+      --name: web-test
+      --kit: ./my-playwright
+      --kit-arg: site=example.com
+    state:
+      built: true
+  then:
+    state:
+      web: true
+    output:
+    - SANDBOX
+    - '  Name:       web-test'
+    - '  Agent:      claude'
+    - '  Kits:       docker.io/sbx/claude@sha256:95eb7138d386…'
+    - '              ./my-playwright'
+    - '  Workspace:  /Users/you/project (rw)'
+    - ''
+    - AGENT
+    - '    assembling kit image from 2 kits'
+    - text: '  ✓ assembled kit image'
+      delay: pull
+    - '    setting 1 environment variable'
+    - '      +SCREEN'
+    - '    running 1 install command'
+    - '      ✓ Install what Chromium needs (kit=my-playwright, user=0)'
+    - ''
+    - text: '  ✓ Created sandbox web-test'
+      delay: short
 
-  - id: run-reqecho
-    completes: run-reqecho
-    when:
-      command: [sbx, run]
-      args:
-        --name: "req-echo-test"
-      state: { builtReqecho: true }
-    then:
-      state: { ranReqecho: true, lastBox: "req-echo" }
-      output:
-        - "AGENT"
-        - "    assembling kit image from 2 kits"
-        - "    loading kit image docker.io/sbx/shell@sha256:f75a445b85f1…"
-        - "    loading kit image ./req-echo"
-        - { text: "  ✓ assembled kit image (4 layers)", delay: pull }
-        - "    running 1 install command"
-        - "  ✓ Created sandbox req-echo-test"
-        - ""
-        - "You're in a shell inside the sandbox. Try:"
-        - "  req-echo 'orders?status=open'"
-        - "  curl -sS https://postman-echo.com/get"
+- id: create-report
+  when:
+    command:
+    - sbx
+    - create
+    - claude
+    - .
+    args:
+      --name: web-report
+      --kit: ./my-playwright
+      --kit-arg: site=example.com
+    state:
+      token: true
+  then:
+    state:
+      report: true
+    output:
+    - '  This kit wants to use these credentials:'
+    - '    test-reports:  API key sent to reports.example.com (stored)'
+    - ''
+    - '  Approve these credentials?'
+    - '  Choice [1-3, default 3]: 1'
+    - text: '  ✓ Binding saved to /Users/you/.config/sbx/credentials.yaml'
+      delay: short
+    - SANDBOX
+    - '  Name:       web-report'
+    - '  Agent:      claude'
+    - '  Kits:       docker.io/sbx/claude@sha256:95eb7138d386…'
+    - '              ./my-playwright'
+    - '  Workspace:  /Users/you/project (rw)'
+    - ''
+    - AGENT
+    - '    assembling kit image from 2 kits'
+    - text: '  ✓ assembled kit image'
+      delay: pull
+    - '    setting 2 environment variables'
+    - '      +REPORT_TOKEN +SCREEN'
+    - '    running 1 install command'
+    - '      ✓ Install what Chromium needs (kit=my-playwright, user=0)'
+    - ''
+    - text: '  ✓ Created sandbox web-report'
+      delay: short
 
-  # Guard: run req-echo kit before building it
-  - id: run-reqecho-before-build
-    when:
-      command: [sbx, run]
-      args:
-        --name: "req-echo-test"
-    then:
-      stderr: ["Error: kit source ./req-echo not built yet — run the docker buildx build step first."]
-      exit: 1
+- id: create-report-no-token
+  when:
+    command:
+    - sbx
+    - create
+    - claude
+    - .
+    args:
+      --name: web-report
+      --kit: ./my-playwright
+      --kit-arg: site=example.com
+  then:
+    stderr:
+    - '(In this lab, store the token first: sbx secret set test-reports)'
+    exit: 1
 
-  - id: run-go
-    completes: run-go
-    when:
-      command: [sbx, run]
-      args:
-        --name: "hello-go"
-      state: { builtGo: true }
-    then:
-      state: { ranGo: true, lastBox: "go" }
-      output:
-        - "AGENT"
-        - "    assembling kit image from 2 kits"
-        - "    loading kit image docker.io/sbx/shell@sha256:f75a445b85f1…"
-        - "    loading kit image ./go-toolchain"
-        - { text: "  ✓ assembled kit image (4 layers)", delay: pull }
-        - "    running 2 install commands"
-        - "      ✓ Derive a stable per-sandbox /etc/machine-id from SANDBOX_ID (kit=shell, user=0, 7ms)"
-        - "      ✓ Download the workspace's Go modules (kit=go-toolchain, user=1000, 5ms)"
-        - "  ✓ Created sandbox hello-go"
-        - ""
-        - "You're in a shell inside the sandbox. Try:"
-        - "  go version"
-        - "  ls /usr/share/sandbox/kit/"
+- id: build-first
+  when:
+    command:
+    - sbx
+    - create
+    - claude
+  then:
+    stderr:
+    - 'Error: run the lesson 2 build step first: docker buildx build -f my-playwright/my-playwright.yaml -t my-playwright:dev my-playwright/'
+    exit: 1
 
-  - id: run-go-before-build
-    when:
-      command: [sbx, run]
-      args:
-        --name: "hello-go"
-    then:
-      stderr: ["Error: ./go-toolchain not built yet — run the docker buildx build step first."]
-      exit: 1
+- id: screen
+  when:
+    command:
+    - sbx
+    - exec
+    - web-test
+    - printenv
+    - SCREEN
+    state:
+      web: true
+  then:
+    output:
+    - desktop
 
-  - id: run-skills
-    completes: run-skills
-    when:
-      command: [sbx, run]
-      args:
-        --name: "acme-skills-demo"
-      state: { builtSkills: true }
-    then:
-      state: { ranSkills: true, lastBox: "skills" }
-      output:
-        - "AGENT"
-        - "    assembling kit image from 3 kits"
-        - "    loading kit image docker.io/sbx/shell@sha256:f75a445b85f1…"
-        - "    loading kit image ./acme-skills"
-        - "    loading kit image docker.io/sbx/claude-mixin:2.1.329"
-        - { text: "  ✓ assembled kit image (7 layers)", delay: pull }
-        - "    setting 2 environment variables"
-        - "      +CLAUDE_MODEL +CLAUDE_REASONING_EFFORT"
-        - "    running 5 install commands"
-        - "      ✓ Seed Claude bypass and trust flags (kit=claude-mixin, user=0, 12ms)"
-        - "      ✓ Register the sandbox MCP gateway at install (kit=claude-mixin, user=agent, 490ms)"
-        - "  ✓ Created sandbox acme-skills-demo"
-        - ""
-        - "You're in a shell inside the sandbox. Try:"
-        - "  ls /usr/share/sandbox/kit/"
+- id: version
+  when:
+    command:
+    - sbx
+    - exec
+    - web-test
+    - bash
+    args:
+      -lc: playwright --version
+    state:
+      web: true
+  then:
+    output:
+    - Version 1.61.1
 
-  - id: run-skills-before-build
-    when:
-      command: [sbx, run]
-      args:
-        --name: "acme-skills-demo"
-    then:
-      stderr: ["Error: ./acme-skills not built yet — run the docker buildx build step first."]
-      exit: 1
+- id: shot-site
+  completes: shot-site
+  when:
+    command:
+    - sbx
+    - exec
+    - web-test
+    - bash
+    args:
+      -lc: playwright screenshot https://example.com page.png
+    state:
+      web: true
+  then:
+    files:
+    - create: page.png
+      content: '(simulated picture)
 
-  # ---- Lesson 4 — credentials (fictional host; format-accurate sim) ----
+        '
+    output:
+    - Navigating to https://example.com
+    - text: Capturing screenshot into page.png
+      delay: short
 
-  - id: secret-acme
-    completes: secret-acme
-    when:
-      command: [sbx, secret, set]
-      args:
-        0: "acme-deploy"
-    then:
-      state: { hasAcmeSecret: true }
-      output:
-        - "Enter secret: ********************"
-        - { text: "Saved secret acme-deploy (global)", delay: short }
+- id: shot-phone
+  when:
+    command:
+    - sbx
+    - exec
+    - web-test
+    - bash
+    args:
+      -lc: playwright screenshot --device "iPhone 13" "file://$PWD/hello.html" hello.png
+    state:
+      web: true
+  then:
+    files:
+    - create: hello.png
+      content: '(simulated picture)
 
-  - id: run-api
-    completes: run-api
-    when:
-      command: [sbx, run]
-      args:
-        --name: "acme-auth"
-      state: { hasAcmeSecret: true }
-    then:
-      state: { ranApi: true, lastBox: "api" }
-      output:
-        - "AGENT"
-        - "    assembling kit image from 2 kits"
-        - "    loading kit image docker.io/sbx/shell@sha256:f75a445b85f1…"
-        - "    loading kit image ./acme-api"
-        - { text: "  ✓ assembled kit image (3 layers)", delay: pull }
-        - "    setting 2 environment variables"
-        - "      +ACME_API_TOKEN +ACME_ENV"
-        - "  ✓ Created sandbox acme-auth"
-        - ""
-        - "You're in a shell inside the sandbox. Try:"
-        - "  printenv ACME_API_TOKEN"
-        - "  curl -sS -o /dev/null -w '%{http_code}\\n' https://api.acme.example.com/v1/deployments"
-        - "  curl -sS -o /dev/null -w '%{http_code}\\n' -X POST https://api.acme.example.com/v1/deployments/x/rollback"
+        '
+    output:
+    - Navigating to file:///Users/you/project/hello.html
+    - text: Capturing screenshot into hello.png
+      delay: short
 
-  # Guard: run the credential kit before storing the secret
-  - id: run-api-before-secret
-    when:
-      command: [sbx, run]
-      args:
-        --name: "acme-auth"
-    then:
-      stderr:
-        - "Error: no secret stored for service 'acme-deploy' — the kit's credential would never be injected."
-        - "  try: sbx secret set acme-deploy"
-      exit: 1
+- id: other-site
+  when:
+    command:
+    - sbx
+    - exec
+    - web-test
+    - curl
+    - https://example.org
+    args:
+      -sS: true
+      -o: /dev/null
+      -w: '%{http_code}\n'
+    state:
+      web: true
+  then:
+    output:
+    - '403'
 
-  # ---- Lesson 5 — configurable kits ----
+- id: policy-ls
+  when:
+    command:
+    - sbx
+    - policy
+    - ls
+    - web-test
+    args:
+      --wide: true
+    state:
+      web: true
+  then:
+    output:
+    - '  Policy for sandbox:  web-test'
+    - ''
+    - NETWORK
+    - '  • allow example.com from my-playwright'
+    - '  • allow reports.example.com [POST /v1/reports] from my-playwright'
+    - '  • fallback: deny when no rule decides from default-deny-all'
+    - ''
+    - '# Shortened. Your own list also has the Balanced policy.'
 
-  - id: run-configured
-    completes: run-configured
-    when:
-      command: [sbx, create]
-      args:
-        --name: "acme-payments"
-        --kit-arg: { any: true }
-    then:
-      state: { configured: true }
-      output:
-        - "AGENT"
-        - "  ✓ assembled kit image ready (cached)"
-        - "    setting 2 environment variables"
-        - "      +ACME_API_TOKEN +ACME_ENV"
-        - "    running 1 install command"
-        - ""
-        - "  ✓ Created sandbox acme-payments"
-        - ""
-        - "# team=payments passed validation; environment fell back to its default,"
-        - "# and its env: mapping set ACME_ENV=staging in the sandbox."
+- id: rule-post
+  completes: rule-post
+  when:
+    command:
+    - sbx
+    - exec
+    - web-test
+    - curl
+    - https://reports.example.com/v1/reports
+    args:
+      -sS: true
+      -o: /dev/null
+      -w: '%{http_code}\n'
+      -X: POST
+    state:
+      web: true
+  then:
+    output:
+    - '502'
 
-  # Guard: create without the required argument (real sbx error shape)
-  - id: run-configured-missing-arg
-    when:
-      command: [sbx, create]
-      args:
-        --name: "acme-payments"
-    then:
-      stderr:
-        - "error: kit \"./acme-api\" requires an argument: team (acme-api.yaml:8): Team slug, as used in the Acme API (for example, payments); supply it and re-run: --kit-arg team=<value>"
-      exit: 1
+- id: rule-read
+  completes: rule-read
+  when:
+    command:
+    - sbx
+    - exec
+    - web-test
+    - curl
+    - https://reports.example.com/v1/reports
+    args:
+      -sS: true
+      -o: /dev/null
+      -w: '%{http_code}\n'
+    state:
+      web: true
+  then:
+    output:
+    - '403'
 
-  - id: cat-sbxenv
-    completes: cat-sbxenv
-    when:
-      command: [cat]
-      args:
-        0: "sbxenv.yaml"
-    then:
-      output:
-        - "schemaVersion: \"1\""
-        - "name: acme-dev"
-        - "agent: shell"
-        - "kits:"
-        - "  - sbx/shell:1.1.0"
-        - "  - source: ./acme-api"
-        - "    args:"
-        - "      team: payments"
-        - "      environment: staging"
-        - "workspace: ."
+- id: settings
+  when:
+    command:
+    - sbx
+    - exec
+    - web-test
+    - sh
+    args:
+      -c: cat ~/.web-test/settings.json
+    state:
+      web: true
+  then:
+    output:
+    - '{"site": "https://example.com",'
+    - ' "screen": "desktop"}'
 
-  - id: env-run
-    when:
-      command: [sbx, env, run]
-    then:
-      state: { configured: true }
-      output:
-        - "ENVIRONMENT"
-        - "  Name:  acme-dev"
-        - "  File:  /Users/you/acme/sbxenv.yaml"
-        - ""
-        - "SANDBOX"
-        - "  + acme-dev"
-        - "      agent: shell"
-        - "KITS"
-        - "  + sbx/shell:1.1.0"
-        - "  + /Users/you/acme/acme-api"
-        - "      args.environment: staging"
-        - "      args.team: payments"
-        - ""
-        - "  3 to add · 0 to change · 0 to destroy"
-        - "? Apply this plan? Yes"
-        - ""
-        - "SANDBOX"
-        - "  Name:       acme-dev"
-        - "  Agent:      shell"
-        - "  Kits:       sbx/shell:1.1.0"
-        - "              /Users/you/acme/acme-api"
-        - "  Workspace:  /Users/you/acme (rw)"
-        - { text: "  ✓ image — ready · 218.0 MB", delay: pull }
-        - { text: "  ✓ Created sandbox acme-dev", delay: short }
+- id: see-skill
+  completes: see-skill
+  when:
+    command:
+    - sbx
+    - exec
+    - web-test
+    - sh
+    args:
+      -c: ls ~/.claude/skills/take-screenshot
+    state:
+      web: true
+  then:
+    output:
+    - SKILL.md
 
-  # ===================================================================
-  # Lesson 6 — validate + sign the published kit   [format-accurate sim]
-  # ===================================================================
+- id: see-context
+  when:
+    command:
+    - sbx
+    - exec
+    - web-test
+    - sh
+    args:
+      -c: grep -i playwright ~/.claude/CLAUDE.md
+    state:
+      web: true
+  then:
+    output:
+    - '- **My Playwright** (`my-playwright`) — Gives the agent a browser for testing web pages. See `/usr/share/sandbox/kit/my-playwright/context.md`.'
 
-  - id: validate-kit
-    completes: validate-kit
-    when:
-      command: [kit-tck, validate]
-      state: { pushed: true }
-    then:
-      output:
-        - "kit-tck 3.0.0-m.6 · validate · your-dockerhub-username/acme-api:1.0.0"
-        - ""
-        - { text: "linux/amd64, linux/arm64", delay: short }
-        - "  18 checks · 18 passed"
-        - ""
-        - { text: "✓ conforms", delay: short }
+- id: web-needed
+  when:
+    command:
+    - sbx
+    - exec
+    - web-test
+  then:
+    stderr:
+    - 'Error: no sandbox named web-test. Run the `sbx create ... --kit-arg site=example.com` step in lesson 3 first.'
+    exit: 1
 
-  - id: validate-before-push
-    when:
-      command: [kit-tck, validate]
-    then:
-      stderr:
-        - 'kit-tck: resolve 1.0.0: HEAD "https://registry-1.docker.io/v2/your-dockerhub-username/acme-api/manifests/1.0.0": response status code 401: Unauthorized'
-        - "(kit-tck validates a PUBLISHED kit — build with --push first.)"
-      exit: 1
+- id: web-needed-policy
+  when:
+    command:
+    - sbx
+    - policy
+    - ls
+  then:
+    stderr:
+    - 'Error: no sandbox named web-test. Run the `sbx create ... --kit-arg site=example.com` step in lesson 3 first.'
+    exit: 1
 
-  - id: kit-sign
-    when:
-      command: [sbx, kit, sign]
-    then:
-      output:
-        - "Opening your browser to sign in to the Sigstore OIDC provider..."
-        - { text: "Signed oci your-dockerhub-username/acme-api:1.0.0", delay: short }
+- id: store-token
+  completes: store-token
+  when:
+    command:
+    - sbx
+    - secret
+    - set
+    - test-reports
+  then:
+    state:
+      token: true
+    output:
+    - 'Enter secret: ********************'
+    - text: Saved secret test-reports (global)
+      delay: short
 
-  # ===================================================================
-  # Inside the box — `sbx run` attaches a shell, so learners type these.
-  # Real output captured with `sbx exec <name> …` (sbx v0.57.0).
-  # ===================================================================
+- id: see-placeholder
+  completes: see-placeholder
+  when:
+    command:
+    - sbx
+    - exec
+    - web-report
+    - printenv
+    - REPORT_TOKEN
+    state:
+      report: true
+  then:
+    output:
+    - proxy-managed
 
-  - id: in-box-req-echo
-    when:
-      command: [req-echo]
-      state: { lastBox: "req-echo" }
-    then:
-      output:
-        - "{"
-        - '  "args": {'
-        - '    "status": "open"'
-        - "  },"
-        - '  "headers": {'
-        - '    "Accept": "*/*",'
-        - '    "Host": "httpbin.org",'
-        - '    "User-Agent": "curl/8.14.1"'
-        - "  },"
-        - '  "method": "GET",'
-        - '  "url": "https://httpbin.org/anything/orders?status=open"'
-        - "}"
+- id: send-report
+  when:
+    command:
+    - sbx
+    - exec
+    - web-report
+    - sh
+    args:
+      -c: 'curl -sS -o /dev/null -w "%{http_code}\n" -X POST -H "Authorization: Bearer $REPORT_TOKEN" https://reports.example.com/v1/reports'
+    state:
+      report: true
+  then:
+    output:
+    - '502'
 
-  - id: in-box-curl-blocked
-    when:
-      command: [curl]
-      state: { lastBox: "req-echo" }
-    then:
-      output:
-        - "Approval required for postman-echo.com:443."
-        - ""
-        - "Review and respond with:"
-        - "  sbx policy approval ls"
+- id: report-needed
+  when:
+    command:
+    - sbx
+    - exec
+    - web-report
+  then:
+    stderr:
+    - 'Error: no sandbox named web-report. Store the token, then run the `sbx create ... --name web-report` step first.'
+    exit: 1
 
-  - id: in-box-go-version
-    when:
-      command: [go, version]
-      state: { lastBox: "go" }
-    then:
-      output: ["go version go1.27.1 linux/arm64"]
+- id: env-plan
+  when:
+    command:
+    - sbx
+    - env
+    - plan
+  then:
+    output:
+    - ENVIRONMENT
+    - '  Name:  web-test-env'
+    - '  File:  /Users/you/project/sbxenv.yaml'
+    - ''
+    - SANDBOX
+    - '  + web-test-env'
+    - '      agent: claude'
+    - ''
+    - KITS
+    - '  + /Users/you/project/my-playwright'
+    - '      args.screen: mobile'
+    - '      args.site: example.com'
+    - ''
+    - WORKSPACES
+    - '  ! /Users/you/project — needs your approval'
+    - ''
+    - '  2 to add · 0 to change · 0 to destroy · 1 needs approval'
 
-  - id: in-box-kits-go
-    when:
-      command: [ls, /usr/share/sandbox/kit/]
-      state: { lastBox: "go" }
-    then:
-      output: ["go-toolchain  shell"]
+- id: env-run
+  completes: env-run
+  when:
+    command:
+    - sbx
+    - env
+    - run
+  then:
+    state:
+      env: true
+    output:
+    - ENVIRONMENT
+    - '  Name:  web-test-env'
+    - '  File:  /Users/you/project/sbxenv.yaml'
+    - ''
+    - SANDBOX
+    - '  + web-test-env'
+    - '      agent: claude'
+    - ''
+    - KITS
+    - '  + /Users/you/project/my-playwright'
+    - '      args.screen: mobile'
+    - '      args.site: example.com'
+    - ''
+    - '? Apply this plan? Yes'
+    - ''
+    - AGENT
+    - text: '  ✓ assembled kit image'
+      delay: pull
+    - '      ✓ Install what Chromium needs (kit=my-playwright, user=0)'
+    - text: '  ✓ Created sandbox web-test-env'
+      delay: short
 
-  - id: in-box-kits-reqecho
-    when:
-      command: [ls, /usr/share/sandbox/kit/]
-      state: { lastBox: "req-echo" }
-    then:
-      output: ["req-echo  shell"]
+- id: env-exec
+  when:
+    command:
+    - sbx
+    - env
+    - exec
+    - SCREEN
+    args:
+      --: printenv
+    state:
+      env: true
+  then:
+    output:
+    - mobile
 
-  - id: in-box-kits-skills
-    when:
-      command: [ls, /usr/share/sandbox/kit/]
-      state: { lastBox: "skills" }
-    then:
-      output: ["acme-skills  claude-mixin  shell"]
+- id: env-needed
+  when:
+    command:
+    - sbx
+    - env
+    - exec
+  then:
+    stderr:
+    - 'Error: no sandbox for this environment. Run `sbx env run` first.'
+    exit: 1
 
-  - id: in-box-printenv
-    when:
-      command: [printenv, ACME_API_TOKEN]
-      state: { lastBox: "api" }
-    then:
-      output: ["proxy-managed"]
+- id: login
+  when:
+    command:
+    - docker
+    - login
+  then:
+    state:
+      hub: true
+    output:
+    - Login Succeeded
 
-  - id: in-box-api-post
-    when:
-      command: [curl]
-      args:
-        -X: "POST"
-      state: { lastBox: "api" }
-    then:
-      output: ["403"]
+- id: hub-name
+  when:
+    command:
+    - export
+  then:
+    output:
+    - '# DOCKERHUB_USER is set'
 
-  - id: in-box-api-get
-    when:
-      command: [curl]
-      state: { lastBox: "api" }
-    then:
-      output:
-        - "502"
-        - "# 502, not 403: the policy let the GET through and the proxy presented the"
-        - "# token, but api.acme.example.com is a placeholder with nothing behind it."
+- id: push-kit
+  completes: push-kit
+  when:
+    command:
+    - docker
+    - buildx
+    - build
+    args:
+      -f: ./my-playwright/my-playwright.yaml
+      --platform: linux/amd64,linux/arm64
+      -t: $DOCKERHUB_USER/my-playwright:1.0.0
+      --push: ./my-playwright
+    state:
+      hub: true
+  then:
+    state:
+      pushed: true
+    output:
+    - '#13 [kit] stage sources /usr/share/sandbox/kit/my-playwright'
+    - '#14 exporting to image'
+    - text: '#14 pushing layers'
+      delay: pull
+    - text: '#14 pushing manifest for docker.io/your-dockerhub-username/my-playwright:1.0.0 done'
+      delay: short
 
-  # Guards: in-box commands typed on the host, before `sbx run` attached a shell.
-  - id: host-req-echo
-    when:
-      command: [req-echo]
-    then:
-      stderr: ["zsh: command not found: req-echo — it's installed INSIDE the sandbox. Run the `sbx run … --kit ./req-echo` step first."]
-      exit: 127
+- id: login-needed
+  when:
+    command:
+    - docker
+    - buildx
+    - build
+  then:
+    stderr:
+    - 'ERROR: failed to push your-dockerhub-username/my-playwright:1.0.0: push access denied. Run `docker login` first.'
+    exit: 1
 
-  - id: host-go
-    when:
-      command: [go]
-    then:
-      stderr: ["zsh: command not found: go — the toolchain lives INSIDE the sandbox. Run the `sbx run … --kit ./go-toolchain` step first."]
-      exit: 127
+- id: validate-kit
+  completes: validate-kit
+  when:
+    command:
+    - ./kit-tck
+    - validate
+    - $DOCKERHUB_USER/my-playwright:1.0.0
+    state:
+      pushed: true
+  then:
+    output:
+    - kit-tck · validate · your-dockerhub-username/my-playwright:1.0.0
+    - ''
+    - text: linux/amd64, linux/arm64
+      delay: short
+    - '  all checks passed'
+    - ''
+    - ✓ conforms
 
-  - id: host-printenv
-    when:
-      command: [printenv]
-    then:
-      stderr: ["(empty on your host — ACME_API_TOKEN only exists INSIDE the sandbox. Run the `sbx run … --name acme-auth` step first.)"]
-      exit: 1
+- id: push-needed
+  when:
+    command:
+    - ./kit-tck
+  then:
+    stderr:
+    - kit-tck checks a published kit. Run the build with --push first.
+    exit: 1
 
-  - id: host-curl
-    when:
-      command: [curl]
-    then:
-      stderr: ["This request is meant to run INSIDE the sandbox, behind its proxy. Run the lesson's `sbx run` step first, then try again."]
-      exit: 1
+- id: sign
+  when:
+    command:
+    - sbx
+    - kit
+    - sign
+    - $DOCKERHUB_USER/my-playwright:1.0.0
+  then:
+    output:
+    - Opening your browser to sign in to the Sigstore OIDC provider...
+    - text: Signed oci your-dockerhub-username/my-playwright:1.0.0
+      delay: short
 
-  - id: host-kit-dir
-    when:
-      command: [ls, /usr/share/sandbox/kit/]
-    then:
-      stderr: ["ls: cannot access '/usr/share/sandbox/kit/': No such file or directory — that path is INSIDE a sandbox. Run the lesson's `sbx run` step first."]
-      exit: 2
+- id: env-rm
+  when:
+    command:
+    - sbx
+    - env
+    - rm
+    args:
+      --force: true
+  then:
+    state:
+      env: false
+    output:
+    - SANDBOX
+    - '  - web-test-env'
+    - '      agent: claude'
+    - ''
+    - '  0 to add · 0 to change · 1 to destroy'
+    - Removed sandbox web-test-env
 
-  # ===================================================================
-  # Convenience: poke around the filesystem
-  # ===================================================================
+- id: clean-up
+  completes: clean-up
+  when:
+    command:
+    - sbx
+    - rm
+  then:
+    state:
+      first: false
+      web: false
+      report: false
+    output:
+    - Removed sandbox claude-playwright
+    - Removed sandbox web-test
+    - Removed sandbox web-report
 
-  - id: ls-files
-    when:
-      command: [ls]
-    then:
-      output: ["acme-api  acme-skills  go-toolchain  req-echo  sbxenv.yaml"]
+- id: secret-rm
+  when:
+    command:
+    - sbx
+    - secret
+    - rm
+    - test-reports
+    args:
+      -f: true
+  then:
+    state:
+      token: false
+    output:
+    - SCOPE      SERVICE        SECRET
+    - (global)   test-reports   ********
+    - Removed secret test-reports (global)
 
-  - id: cat-reqecho
-    when:
-      command: [cat]
-      args:
-        0: "req-echo/req-echo.yaml"
-    then:
-      output:
-        - "# syntax=docker/sandbox-kit:3"
-        - "schemaVersion: \"3\""
-        - "kind: mixin"
-        - "displayName: req-echo"
-        - "capabilities:"
-        - "  - type: com.docker.sandbox/network-policy@1"
-        - "      runtime: { allow: [httpbin.org] }"
-        - "  - type: com.docker.sandbox/agent-context@1"
+- id: ls-web
+  when:
+    command:
+    - sbx
+    - ls
+    state:
+      web: true
+  then:
+    output:
+    - SANDBOX    AGENT    STATUS      WORKSPACE
+    - web-test   claude   ● running   /Users/you/project
+
+- id: ls-empty
+  when:
+    command:
+    - sbx
+    - ls
+  then:
+    output:
+    - No sandboxes found

@@ -18,7 +18,7 @@ workspace: .
 
 # Kits layer tools + network rules into the sandbox without a Dockerfile.
 kits:
-  - docker.io/sbx/mise:latest
+  - docker.io/sbx/playwright:latest
 
 # Publish a sandbox port to your own browser.
 ports:

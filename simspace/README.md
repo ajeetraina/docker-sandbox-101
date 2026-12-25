@@ -12,7 +12,7 @@ so it runs the same for everyone, with nothing to install. Great for the
 This edition carries the whole **101 → 201 → 301** ladder, each lab paired with a
 workshop slide deck:
 
-- [`labs/docker-sandbox-101/`](labs/docker-sandbox-101/) — Get started (+ slides)
+- [`labs/docker-sandbox-101/`](labs/docker-sandbox-101/) — Get started (+ the workshop deck for all three parts)
 - [`labs/docker-sandbox-201/`](labs/docker-sandbox-201/) — Kits (+ slides)
 - [`labs/docker-sandbox-301/`](labs/docker-sandbox-301/) — Cloud & the Agentic Platform (+ slides)
 

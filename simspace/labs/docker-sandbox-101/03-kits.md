@@ -10,11 +10,11 @@ network rules that go with them.
 
 ## First, open a door — on purpose
 
-Say your project talks to an internal service the Balanced policy doesn't know
-about. *You* decide to allow it:
+Say you want the agent to test a website, `example.com`. The Balanced policy doesn't
+open it. *You* decide to allow it:
 
 ```bash
-sbx policy allow network api.internal.example.com
+sbx policy allow network example.com
 ```
 
 Read the output carefully. **You** added that host, not the agent. The agent
@@ -27,26 +27,35 @@ see the allowlist. This is the door guard working as designed.
 
 ## Now, put real tools in the box
 
-Instead of hand-installing runtimes every run, pull in a kit that ships the
-tooling. `sbx/mise` adds [mise](https://mise.jdx.dev), the polyglot version
-manager, so the agent can `mise use python@3.12` (or Node, Go, …) on demand:
+In the last lesson the agent made `hello.html`, but it couldn't see it. A kit fixes that.
+`sbx/playwright` adds [Playwright](https://playwright.dev), a tool for testing web pages,
+and a Chromium browser that runs without a window:
 
 ```bash
-sbx run claude --name claude-mise --kit sbx/mise
+sbx run claude --name claude-playwright --kit sbx/playwright
 ```
 
 A kit is layered in when a sandbox is **created**, so this makes a second
-sandbox (`--name claude-mise`) next to the one from the last lesson. Watch the
+sandbox (`--name claude-playwright`) next to the one from the last lesson. Watch the
 output: the kit's install hooks run, and the network rules the tool needs (its
 download hosts) come *with* the kit, so you don't allow them one by one. The
 agent gets a ready workbench and exactly the outbound access that workbench
 requires.
 
+Now take a picture of the page with the browser inside the sandbox:
+
+```bash
+sbx exec claude-playwright bash -lc "playwright screenshot file:///Users/you/docker-sandbox-101/hello.html hello.png"
+```
+
+On a real machine, `hello.png` lands in your project folder. You didn't install a browser
+tool on your own computer.
+
 ## What a kit actually bundles
 
 | A kit can carry | Example |
 |---|---|
-| **Tools** | Python, Node, the Docker CLI, a database client |
+| **Tools** | a browser, Python, Node, a database client |
 | **The agent itself** | swap Claude Code for Codex, Copilot, or OpenCode |
 | **Config** | editor settings, pre-run setup scripts |
 | **Network rules** | the hosts those tools legitimately need |

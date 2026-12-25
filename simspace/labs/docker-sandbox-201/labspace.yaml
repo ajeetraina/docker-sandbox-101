@@ -1,190 +1,236 @@
-title: "Docker Sandboxes 201 — Kits"
-description: "Author your own Docker Sandbox kits — package tools and runtimes, give agents reusable skills, connect to services without exposing credentials, make kits configurable, capture them in sbxenv.yaml, and publish. Every command is simulated, so there's nothing to install."
+title: Docker Sandboxes 201 — Kits
 
-# Catalog card metadata. labs.json is GENERATED from this block — never edit it by hand.
+description: 'Give the agent a browser with a Playwright kit, then build your own and read every line of its YAML: values, network rules, setup, a token the agent never sees, a skill, sbxenv.yaml, and publishing. Every command is simulated, so there''s nothing to install.'
+
 catalog:
   icon: extension
   order: 4
-  tags: ["sandboxes", "kits", "authoring", "201"]
-  estimatedMinutes: 70
+  tags:
+  - sandboxes
+  - kits
+  - playwright
+  - '201'
+  estimatedMinutes: 75
 
 simulator: simulator.yaml
 
 terminals:
-  - id: host
-    title: Terminal
-    icon: terminal
 
-# Seed the virtual filesystem so `ls`/`cat` have the kit sources to show.
+- id: host
+  title: Terminal
+  icon: terminal
+
 files:
-  req-echo/req-echo.yaml: |
+  hello.html: |
+    <!doctype html>
+    <html lang="en">
+      <head>
+        <meta charset="utf-8">
+        <title>Hello from a sandbox</title>
+        <style>
+          body { font: 28px sans-serif; background: #000849; color: #fff; padding: 60px; }
+        </style>
+      </head>
+      <body>
+        <h1>Hello from a sandbox</h1>
+        <p>A browser inside the sandbox opened this page.</p>
+      </body>
+    </html>
+  my-playwright/my-playwright.yaml: |
     # syntax=docker/sandbox-kit:3
     schemaVersion: "3"
     kind: mixin
-    displayName: req-echo
-    description: Echo an HTTP request through httpbin.org to see what a client sent
+    displayName: My Playwright
+    description: Gives the agent a browser for testing web pages
+    version: "1.0.0"
+    provides: ["playwright@1.61.1"]
+
+    args:
+      site:
+        required: true
+        pattern: '^[a-z0-9][a-z0-9.-]*$'
+        description: The website the agent may test
+      screen:
+        default: desktop
+        enum: [desktop, mobile]
+        description: Screen size for screenshots
+        env: SCREEN
 
     capabilities:
-      - type: com.docker.sandbox/network-policy@1
-        config:
-          runtime:
-            allow:
-              - httpbin.org
-
-      - type: com.docker.sandbox/agent-context@1
-        config:
-          content: |
-            # req-echo
-            `req-echo <path> [curl options]` sends a request to
-            https://httpbin.org/anything/<path> and prints what the server received.
-  req-echo/req-echo.dockerfile: |
-    # syntax=docker/dockerfile:1
-    FROM scratch
-    COPY --chmod=0755 ./req-echo.sh /usr/local/bin/req-echo
-  go-toolchain/go-toolchain.yaml: |
-    # syntax=docker/sandbox-kit:3
-    schemaVersion: "3"
-    kind: mixin
-    displayName: Go toolchain
-    description: Go from the official release archive, modules prepared per sandbox
-    provides: ["go@1.27.1"]
-
-    capabilities:
-      - type: com.docker.sandbox/network-policy@1
+      - type: com.docker.sandbox/network-policy@2
         config:
           install:
-            allow: [proxy.golang.org, sum.golang.org, storage.googleapis.com]
+            allow:
+              - deb.debian.org
+              - dhi.io
+              - download.docker.com
+              - cli.github.com
           runtime:
-            allow: [proxy.golang.org, sum.golang.org, storage.googleapis.com]
+            allow:
+              - ${{ kit.args.site }}
+              - hosts: [reports.example.com]
+                methods: [POST]
+                paths: [/v1/reports]
+
       - type: com.docker.sandbox/lifecycle@1
         config:
           install:
             - command: |
                 set -eu
-                cd "$WORKSPACE_DIR"
-                [ -f go.mod ] || exit 0
-                HOME=/home/agent go mod download
-              user: "1000"
-              env: [WORKSPACE_DIR]
-              description: Download the workspace's Go modules
-  acme-skills/acme-skills.yaml: |
-    # syntax=docker/sandbox-kit:3
-    schemaVersion: "3"
-    kind: mixin
-    displayName: Acme team skills
-    description: Acme's engineering conventions, packaged as agent skills.
-    version: "1.0.0"
+                apt-get update
+                command -v node || apt-get install -y nodejs-24
+                playwright install-deps chromium
+              user: "0"
+              env: [HTTP_PROXY, HTTPS_PROXY]
+              description: Install what Chromium needs
+          files:
+            - path: /home/agent/.web-test/settings.json
+              overwrite: false
+              description: Settings for the test scripts
+              content: |
+                {"site": "https://${{ kit.args.site }}",
+                 "screen": "${{ kit.args.screen }}"}
 
-    capabilities:
-      - type: com.docker.sandbox/agent-skill@1
-        name: Changelog entry
+      - type: com.docker.sandbox/credential@1
+        optional: true
+        description: Token for sending test reports
         config:
-          path: /usr/share/acme-skills/changelog-entry
+          service: test-reports
+          phase: runtime
+          apiKey:
+            name: REPORT_TOKEN
+            proxyManaged: true
+            inject:
+              - domain: reports.example.com
+                header: Authorization
+                format: "Bearer %s"
+
+      - type: com.docker.sandbox/agent-skill@1
+        optional: true
+        name: Take a screenshot
+        config:
+          path: /usr/share/my-playwright/take-screenshot
+
       - type: com.docker.sandbox/agent-context@1
         config:
           contentFile: ./context.md
-  acme-api/acme-api.yaml: |
-    # syntax=docker/sandbox-kit:3
-    schemaVersion: "3"
-    kind: mixin
-    displayName: Acme deploy API
-    description: Read access to the Acme deploy API, with a proxy-managed token
+  my-playwright/my-playwright.dockerfile: |
+    # syntax=docker/dockerfile:1
+    # A shorter version of the recipe in docker/sbx-kits-contrib (playwright/legacy).
+    FROM docker.io/sbx/shell:1.1.0 AS build
+    USER root
+    ENV NPM_CONFIG_PREFIX=/usr/local/share/npm-global
+    ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
+    ARG PLAYWRIGHT_VERSION=1.61.1
+    RUN apt-get update && apt-get install -y --no-install-recommends nodejs-24 npm
+    RUN npm install -g "playwright@${PLAYWRIGHT_VERSION}" "@playwright/test@${PLAYWRIGHT_VERSION}"
+    RUN "$(npm prefix -g)/bin/playwright" install --with-deps chromium && chmod -R 777 /opt/ms-playwright
 
-    args:
-      team:
-        required: true
-        pattern: "^[a-z][a-z0-9-]*$"
-        description: Team slug, as used in the Acme API (for example, payments)
-      environment:
-        default: staging
-        enum: [staging, production]
-        description: Which Acme API environment the agent may call
-        env: ACME_ENV
+    # Collect only the files the kit adds.
+    RUN set -eux; \
+        prefix="$(npm prefix -g)"; root="$(npm root -g)"; \
+        mkdir -p "/out${root}" "/out${prefix}/bin" /out/opt /out/usr/local/bin /out/etc/profile.d; \
+        cp -a "$root/playwright" "$root/@playwright" "/out${root}/"; \
+        cp -a "$prefix/bin/playwright" "/out${prefix}/bin/"; \
+        chown 1000:1000 "/out${prefix}"; \
+        ln -sf "$prefix/bin/playwright" /out/usr/local/bin/playwright; \
+        cp -a /opt/ms-playwright /out/opt/; \
+        printf 'export NODE_PATH=%s\nexport PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright\n' "$root" \
+          > /out/etc/profile.d/my-playwright.sh
+    COPY take-screenshot /out/usr/share/my-playwright/take-screenshot
 
-    capabilities:
-      - type: com.docker.sandbox/network-policy@2
-        config:
-          runtime:
-            allow:
-              - hosts: [api.acme.example.com]
-                methods: [GET, HEAD]
-                paths: [/v1/**]
-      - type: com.docker.sandbox/credential@1
-        description: Acme deploy API token
-        config:
-          service: acme-deploy
-          phase: runtime
-          apiKey:
-            name: ACME_API_TOKEN
-            proxyManaged: true
-            inject:
-              - domain: api.acme.example.com
-                header: Authorization
-                format: "Bearer %s"
+    FROM scratch
+    COPY --from=build /out /
+  my-playwright/context.md: |
+    # Playwright
+
+    - The `playwright` command and a Chromium browser are installed. There is no window, so
+      `--headed` and `--ui` do not work.
+    - Run commands with `bash -lc`, so that `PLAYWRIGHT_BROWSERS_PATH` is set. Do not change it.
+    - `~/.web-test/settings.json` has the site you may test and the screen size.
+    - Only that site is open. Pages on `localhost` and local files always work.
+  my-playwright/take-screenshot/SKILL.md: |
+    ---
+    name: take-screenshot
+    description: Take a screenshot of a web page and check it. Use after you change a page or when the user asks how a page looks.
+    ---
+
+    # Take a screenshot
+
+    1. Read the site and screen size from `~/.web-test/settings.json`.
+    2. For `desktop`, run `playwright screenshot --full-page <URL> page.png`.
+    3. For `mobile`, add `--device "iPhone 13"`.
+    4. Open `page.png` and look for missing text, broken images and overlaps.
+    5. Tell the user what you saw. Do not change the page unless they ask.
   sbxenv.yaml: |
-    # A shareable environment: the kits + args a teammate needs, declared once.
     schemaVersion: "1"
-    name: acme-dev
-    agent: shell
+    name: web-test-env
+    agent: claude
     kits:
-      - sbx/shell:1.1.0
-      - source: ./acme-api
+      - source: ./my-playwright
         args:
-          team: payments
-          environment: staging
+          site: example.com
+          screen: mobile
     workspace: .
 
-# Ordered instruction pages. `steps:` are the milestones each hands-on section
-# completes — each id is finished by a scenario in simulator.yaml tagged
-# `completes: <id>`.
 sections:
-  - title: "Build your first kit"
-    contentPath: 00-build-your-first-kit.md
-    steps:
-      - id: build-reqecho
-        title: "Validate the kit with docker buildx"
-      - id: run-reqecho
-        title: "Run a sandbox with your kit"
-
-  - title: "Add tools and runtimes"
-    contentPath: 01-tools-and-runtimes.md
-    steps:
-      - id: build-go
-        title: "Build the Go toolchain kit"
-      - id: run-go
-        title: "Run an agent that has Go"
-
-  - title: "Give your agents reusable skills"
-    contentPath: 02-reusable-skills.md
-    steps:
-      - id: build-skills
-        title: "Build the skills kit"
-      - id: run-skills
-        title: "Expose the skill to an agent"
-
-  - title: "Connect to services without exposing credentials"
-    contentPath: 03-connect-to-services.md
-    steps:
-      - id: secret-acme
-        title: "Store the service token on the host"
-      - id: run-api
-        title: "Run with the credential kit and call the API"
-
-  - title: "Make your kits configurable"
-    contentPath: 04-configurable-kits.md
-    steps:
-      - id: run-configured
-        title: "Create a sandbox with a kit argument"
-      - id: cat-sbxenv
-        title: "Capture the kit + args in sbxenv.yaml"
-
-  - title: "Publish and share your kits"
-    contentPath: 05-publish-and-share.md
-    steps:
-      - id: push-kit
-        title: "Build multi-platform and push to a registry"
-      - id: validate-kit
-        title: "Validate the published kit"
+- title: Use your first kit
+  contentPath: 01-use-a-kit.md
+  steps:
+  - id: first-kit
+    title: Run an agent with the Playwright kit
+  - id: first-shot
+    title: Take a screenshot of hello.html
+- title: Read and build a Playwright kit
+  contentPath: 02-build-the-playwright-kit.md
+  steps:
+  - id: build-kit
+    title: Build the kit
+- title: Create a sandbox with your values
+  contentPath: 03-run-with-your-values.md
+  steps:
+  - id: create-kit
+    title: Create a sandbox with a website to test
+  - id: shot-site
+    title: Take a screenshot of example.com
+- title: Network rules and setup
+  contentPath: 04-network-and-setup.md
+  steps:
+  - id: rule-read
+    title: Try a request the kit did not ask for
+  - id: rule-post
+    title: Try the request the kit allows
+- title: Send a report, keep the token safe
+  contentPath: 05-send-a-report.md
+  steps:
+  - id: store-token
+    title: Store the token on your machine
+  - id: see-placeholder
+    title: See what the agent holds
+- title: Teach the agent
+  contentPath: 06-teach-the-agent.md
+  steps:
+  - id: see-skill
+    title: Find the skill in the sandbox
+- title: 'sbxenv.yaml: write it all down'
+  contentPath: 07-environment-file.md
+  steps:
+  - id: env-run
+    title: Start the sandbox from one file
+- title: Publish and share your kits
+  contentPath: 08-publish-and-share.md
+  steps:
+  - id: push-kit
+    title: Build for two platforms and push
+  - id: validate-kit
+    title: Check the published kit
+- title: The v3 kit file on one page
+  contentPath: 09-v3-on-one-page.md
+- title: Clean up and next steps
+  contentPath: 10-clean-up.md
+  steps:
+  - id: clean-up
+    title: Remove the sandboxes
 
 variables:
   agent: claude
